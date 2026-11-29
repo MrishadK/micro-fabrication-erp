@@ -5,7 +5,7 @@ echo  MICRO Manager - Obfuscated Release & Professional Installer Build
 echo ====================================================================
 echo.
 
-echo [1/2] Compiling obfuscated Windows release with stripped debug symbols...
+echo [1/3] Compiling obfuscated Windows release with stripped debug symbols...
 call flutter build windows --release --obfuscate --split-debug-info=build\windows\symbols
 if %errorlevel% neq 0 (
     echo.
@@ -14,7 +14,16 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo [2/2] Packaging single .exe professional installer with Inno Setup...
+echo [2/3] Ensuring Microsoft Visual C++ Redistributable x64 is staged...
+if not exist "installer\redist\vc_redist.x64.exe" (
+    if not exist "installer\redist" mkdir "installer\redist"
+    if exist "D:\Microsoft Visual Studio\18\Community\VC\Redist\MSVC\v145\vc_redist.x64.exe" (
+        copy /Y "D:\Microsoft Visual Studio\18\Community\VC\Redist\MSVC\v145\vc_redist.x64.exe" "installer\redist\vc_redist.x64.exe" >nul
+    )
+)
+
+echo.
+echo [3/3] Packaging single .exe professional installer with Inno Setup...
 "C:\Users\RISHAD\AppData\Local\Programs\Inno Setup 6\ISCC.exe" "installer\micro_setup.iss"
 if %errorlevel% neq 0 (
     echo.

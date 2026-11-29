@@ -73,5 +73,6 @@ OpenFabManager.bat
 
 # Installer output & debug symbols
 dist/
+installer/redist/*.exe
 *.symbols
 
