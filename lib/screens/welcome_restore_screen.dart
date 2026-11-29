@@ -737,7 +737,7 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'v0.2.3 • Developed by Rishad',
+                'v0.2.4 • Developed by Rishad',
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.65),
                   fontSize: 12,

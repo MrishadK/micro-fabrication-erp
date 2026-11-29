@@ -3,7 +3,7 @@
 ; Full Code Obfuscation & Secure Release
 
 #define MyAppName "MICRO Manager"
-#define MyAppVersion "0.2.3"
+#define MyAppVersion "0.2.4"
 #define MyAppPublisher "MICRO Fabrication ERP"
 #define MyAppExeName "micro.exe"
 
@@ -32,7 +32,7 @@ RestartApplications=no
 
 ; Output configuration
 OutputDir=..\dist
-OutputBaseFilename=MICRO_Manager_Setup_v0.2.3
+OutputBaseFilename=MICRO_Manager_Setup_v{#MyAppVersion}
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
@@ -53,7 +53,7 @@ PrivilegesRequired=admin
 DisableProgramGroupPage=yes
 
 ; Windows Explorer File Metadata & Properties (Publishable Signature Info)
-VersionInfoVersion=0.2.3.0
+VersionInfoVersion=0.2.4.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Setup & Updater
 VersionInfoProductName={#MyAppName}

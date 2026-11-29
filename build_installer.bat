@@ -38,6 +38,6 @@ if %errorlevel% neq 0 (
 echo.
 echo ====================================================================
 echo  SUCCESS! Single .exe installer created at:
-echo  dist\MICRO_Manager_Setup_v0.2.3.exe
+echo  dist\MICRO_Manager_Setup_v0.2.4.exe
 echo ====================================================================
 pause
