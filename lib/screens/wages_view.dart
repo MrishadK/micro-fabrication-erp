@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -196,12 +197,14 @@ class _WagesViewState extends State<WagesView> {
               statusIcon = Icons.check_circle_rounded;
             }
 
-            return Dialog(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              child: Center(
+            return ExcludeSemantics(
+              excluding: defaultTargetPlatform == TargetPlatform.windows,
+              child: Dialog(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                insetPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: ClipRRect(
@@ -700,11 +703,13 @@ class _WagesViewState extends State<WagesView> {
                   ),
                 ),
               ),
+              ),
             );
           },
         );
       },
     );
+    Future.delayed(const Duration(milliseconds: 400), amtCtrl.dispose);
   }
 
   // 🔥 UPDATED: Independent Normal vs OT calculations 🔥
@@ -2712,341 +2717,351 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       constraints: const BoxConstraints(maxWidth: 600),
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (_, setS) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        builder: (_, setS) => ExcludeSemantics(
+          excluding: defaultTargetPlatform == TargetPlatform.windows,
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
             ),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Handle bar
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(2),
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Handle bar
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'EDIT WORKER PROFILE',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // --- Employee Number (always editable) ---
-                TextField(
-                  controller: empNumCtrl,
-                  keyboardType: TextInputType.number,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Employee ID',
-                    prefixText: '# ',
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
+                  const SizedBox(height: 16),
+                  const Text(
+                    'EDIT WORKER PROFILE',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                      letterSpacing: 1.2,
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
+                  // --- Employee Number (always editable) ---
+                  TextField(
+                    controller: empNumCtrl,
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Employee ID',
+                      prefixText: '# ',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
-                // --- Name field ---
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Full Name',
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
+                  // --- Name field ---
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Full Name',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
 
-                // --- Phone field ---
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Phone Number',
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
+                  // --- Phone field ---
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Phone Number',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
 
-                // --- Status selector ---
-                const Text(
-                  'Status',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey,
+                  // --- Status selector ---
+                  const Text(
+                    'Status',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (final s in ['Active', 'Vacation', 'Left']) ...[
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setS(() => status = s),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: BoxDecoration(
-                              color: status == s
-                                  ? (s == 'Active'
-                                        ? Colors.green[500]
-                                        : s == 'Vacation'
-                                        ? Colors.blue[400]
-                                        : Colors.grey[600])
-                                  : Colors.grey[100],
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (final s in ['Active', 'Vacation', 'Left']) ...[
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setS(() => status = s),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(
                                 color: status == s
                                     ? (s == 'Active'
-                                          ? Colors.green[500]!
+                                          ? Colors.green[500]
                                           : s == 'Vacation'
-                                          ? Colors.blue[400]!
-                                          : Colors.grey[600]!)
-                                    : Colors.grey[300]!,
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                s,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
+                                          ? Colors.blue[400]
+                                          : Colors.grey[600])
+                                    : Colors.grey[100],
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
                                   color: status == s
-                                      ? Colors.white
-                                      : Colors.grey[700],
+                                      ? (s == 'Active'
+                                            ? Colors.green[500]!
+                                            : s == 'Vacation'
+                                            ? Colors.blue[400]!
+                                            : Colors.grey[600]!)
+                                      : Colors.grey[300]!,
+                                ),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  s,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: status == s
+                                        ? Colors.white
+                                        : Colors.grey[700],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      if (s != 'Left') const SizedBox(width: 8),
+                        if (s != 'Left') const SizedBox(width: 8),
+                      ],
                     ],
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // --- Rate stepper ---
-                const Text(
-                  'Daily / Base Rate',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    // -50
-                    GestureDetector(
-                      onTap: () => adjustRate(setS, -50),
-                      onLongPress: () => adjustRate(setS, -500),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: Colors.red[50],
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.red[200]!),
-                        ),
-                        child: Center(
-                          child: Text(
-                            '-50',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red[700],
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: rateCtrl,
-                        keyboardType: TextInputType.number,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        decoration: const InputDecoration(
-                          prefixText: '₹ ',
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                        ),
-                        onChanged: (v) {
-                          // Sync draft cache as the user types manually.
-                          setState(() => _draftRate = double.tryParse(v));
-                          setS(() {});
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    // +50
-                    GestureDetector(
-                      onTap: () => adjustRate(setS, 50),
-                      onLongPress: () => adjustRate(setS, 500),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: Colors.green[50],
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.green[200]!),
-                        ),
-                        child: Center(
-                          child: Text(
-                            '+50',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green[700],
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
+                  const SizedBox(height: 16),
 
-                // --- Save button ---
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primaryColor,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                  // --- Rate stepper ---
+                  const Text(
+                    'Daily / Base Rate',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
                     ),
-                    onPressed: () async {
-                      try {
-                        final newName = nameCtrl.text.trim();
-                        if (newName.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Please enter a valid name for the worker.',
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      // -50
+                      GestureDetector(
+                        onTap: () => adjustRate(setS, -50),
+                        onLongPress: () => adjustRate(setS, -500),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Colors.red[50],
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.red[200]!),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '-50',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.red[700],
+                                fontSize: 13,
                               ),
-                              backgroundColor: Colors.red,
-                              behavior: SnackBarBehavior.floating,
                             ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: rateCtrl,
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          decoration: const InputDecoration(
+                            prefixText: '₹ ',
+                            border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
+                          ),
+                          onChanged: (v) {
+                            // Sync draft cache as the user types manually.
+                            setState(() => _draftRate = double.tryParse(v));
+                            setS(() {});
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // +50
+                      GestureDetector(
+                        onTap: () => adjustRate(setS, 50),
+                        onLongPress: () => adjustRate(setS, 500),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Colors.green[50],
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.green[200]!),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '+50',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green[700],
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  // --- Save button ---
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryColor,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () async {
+                        try {
+                          final newName = nameCtrl.text.trim();
+                          if (newName.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Please enter a valid name for the worker.',
+                                ),
+                                backgroundColor: Colors.red,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
+
+                          final newRate = double.tryParse(rateCtrl.text) ?? 0.0;
+                          final newPhone = phoneCtrl.text.trim();
+                          // Employee number: always use what's in the field.
+                          // User can change it anytime — just re-save.
+                          final int? newEmpNum = int.tryParse(
+                            empNumCtrl.text.trim(),
                           );
-                          return;
-                        }
 
-                        final newRate = double.tryParse(rateCtrl.text) ?? 0.0;
-                        final newPhone = phoneCtrl.text.trim();
-                        // Employee number: always use what's in the field.
-                        // User can change it anytime — just re-save.
-                        final int? newEmpNum = int.tryParse(
-                          empNumCtrl.text.trim(),
-                        );
-
-                        // Persist to DB first to ensure it doesn't fail
-                        await DatabaseHelper.instance.saveWorker({
-                          ..._localWorkerData,
-                          'name': newName,
-                          'rate': newRate,
-                          'employee_phone': newPhone,
-                          'status': status,
-                          if (newEmpNum != null) 'employee_number': newEmpNum,
-                        });
-
-                        // Commit the draft to the live state, then clear the cache.
-                        // From this point forward, _draftRate is null and new
-                        // attendance entries will use the newly committed rate.
-                        if (mounted) {
-                          setState(() {
-                            _localWorkerData['name'] = newName;
-                            _localWorkerData['rate'] = newRate;
-                            _localWorkerData['employee_phone'] = newPhone;
-                            _localWorkerData['status'] = status;
-                            // Lock the ID in memory the moment it's first saved.
-                            if (newEmpNum != null)
-                              _localWorkerData['employee_number'] = newEmpNum;
-                            _draftRate = null; // Draft promoted → clear cache
+                          // Persist to DB first to ensure it doesn't fail
+                          await DatabaseHelper.instance.saveWorker({
+                            ..._localWorkerData,
+                            'name': newName,
+                            'rate': newRate,
+                            'employee_phone': newPhone,
+                            'status': status,
+                            if (newEmpNum != null) 'employee_number': newEmpNum,
                           });
 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Profile updated successfully!'),
-                              backgroundColor: Colors.green,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                          Navigator.pop(ctx);
-                        }
-                      } catch (e) {
-                        debugPrint('Error updating profile: $e');
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Failed to update profile. Please try again.',
+                          // Commit the draft to the live state, then clear the cache.
+                          // From this point forward, _draftRate is null and new
+                          // attendance entries will use the newly committed rate.
+                          if (mounted) {
+                            setState(() {
+                              _localWorkerData['name'] = newName;
+                              _localWorkerData['rate'] = newRate;
+                              _localWorkerData['employee_phone'] = newPhone;
+                              _localWorkerData['status'] = status;
+                              // Lock the ID in memory the moment it's first saved.
+                              if (newEmpNum != null) {
+                                _localWorkerData['employee_number'] = newEmpNum;
+                              }
+                              _draftRate = null; // Draft promoted → clear cache
+                            });
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Profile updated successfully!'),
+                                backgroundColor: Colors.green,
+                                behavior: SnackBarBehavior.floating,
                               ),
-                              backgroundColor: Colors.red,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
+                            );
+                            Navigator.pop(ctx);
+                          }
+                        } catch (e) {
+                          debugPrint('Error updating profile: $e');
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Failed to update profile. Please try again.',
+                                ),
+                                backgroundColor: Colors.red,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
                         }
-                      }
-                    },
-                    child: const Text(
-                      'SAVE CHANGES',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        letterSpacing: 0.5,
+                      },
+                      child: const Text(
+                        'SAVE CHANGES',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+    Future.delayed(const Duration(milliseconds: 400), () {
+      nameCtrl.dispose();
+      rateCtrl.dispose();
+      phoneCtrl.dispose();
+      empNumCtrl.dispose();
+    });
   }
 
   void _changePeriod(int offset) {
@@ -3153,12 +3168,12 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
   }
 
   // 🔥 MASSIVE UI UPDATE: Dual Sliders for Independent Hours 🔥
-  void _showAttendanceSheet(
+  Future<void> _showAttendanceSheet(
     DateTime date,
     String key,
     Map<String, dynamic> currentData,
     bool isNewEntry,
-  ) {
+  ) async {
     final defaultWageType = _localWorkerData['wage_type'] ?? 'daily';
     final predefinedItems = _localWorkerData['piece_items'] ?? [];
 
@@ -3187,376 +3202,417 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
         ? List<dynamic>.from(currentData['tasks'] ?? [])
         : [];
     final pieceCtrl = TextEditingController(
-      text: initialPieces > 0 ? initialPieces.toInt().toString() : '',
+      text: initialPieces > 0
+          ? (initialPieces % 1 == 0
+                ? initialPieces.toInt().toString()
+                : initialPieces.toString())
+          : '',
     );
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 600),
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            // Preview rate for the Total header:
-            // - EXISTING record: always show the locked wage (immutable truth).
-            //   Changing +/- in the profile sheet must NOT alter this display.
-            // - NEW entry: preview using _draftRate (unsaved) if set, else committed rate.
-            final double previewRate = isNewEntry
-                ? (_draftRate ??
-                      ((_localWorkerData['rate'] ?? 0.0) as num).toDouble())
-                : ((currentData['locked_daily_wage'] as num?)?.toDouble() ??
-                      0.0);
+    final isDesktop = MediaQuery.of(context).size.width >= 750;
+    final excludeWinSemantics = defaultTargetPlatform == TargetPlatform.windows;
 
-            // Dynamic Day Total Calculation
-            double dayTotal = mode == 'daily'
-                ? (normalHours * (previewRate / 8.0)) +
-                      (otHours * (previewRate / 6.0))
-                : (initialPieces * previewRate) +
-                      tasks.fold(
-                        0.0,
-                        (sum, t) =>
-                            sum + (((t['total'] ?? 0) as num).toDouble()),
-                      );
+    Widget buildSheetContent(BuildContext ctx, StateSetter setSheetState) {
+      // Preview rate for the Total header:
+      // - EXISTING record: always show the locked wage (immutable truth).
+      //   Changing +/- in the profile sheet must NOT alter this display.
+      // - NEW entry: preview using _draftRate (unsaved) if set, else committed rate.
+      final double previewRate = isNewEntry
+          ? (_draftRate ??
+                ((_localWorkerData['rate'] ?? 0.0) as num).toDouble())
+          : ((currentData['locked_daily_wage'] as num?)?.toDouble() ?? 0.0);
 
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.85,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      // Dynamic Day Total Calculation
+      final double dayTotal = mode == 'daily'
+          ? (normalHours * (previewRate / 8.0)) +
+                (otHours * (previewRate / 6.0))
+          : (initialPieces * previewRate) +
+                tasks.fold(
+                  0.0,
+                  (sum, t) => sum + (((t['total'] ?? 0) as num).toDouble()),
+                );
+
+      final bottomInset = isDesktop
+          ? 16.0
+          : (MediaQuery.of(ctx).viewInsets.bottom > 0
+                    ? MediaQuery.of(ctx).viewInsets.bottom
+                    : MediaQuery.of(ctx).padding.bottom) +
+                20.0;
+
+      return ExcludeSemantics(
+        excluding: excludeWinSemantics,
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: isDesktop ? 540 : 600,
+            maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: isDesktop
+                ? BorderRadius.circular(20)
+                : const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                color: Colors.grey[100],
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          DateFormat('EEEE, d MMMM yyyy').format(date),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        Text(
+                          'Total: ₹${dayTotal.round()}',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                            color: _primaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.grey[100],
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(20),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => setSheetState(() {
+                          mode = 'daily';
+                          normalHours = 8.0;
+                          otHours = 0.0;
+                        }),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: mode == 'daily'
+                                ? _primaryColor
+                                : Colors.grey[200],
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Daily Wage',
+                              style: TextStyle(
+                                color: mode == 'daily'
+                                    ? Colors.white
+                                    : Colors.black87,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              DateFormat('EEEE, d MMMM yyyy').format(date),
-                              style: const TextStyle(
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => setSheetState(() => mode = 'piece'),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: mode == 'piece'
+                                ? _primaryColor
+                                : Colors.grey[200],
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Piece Rate',
+                              style: TextStyle(
+                                color: mode == 'piece'
+                                    ? Colors.white
+                                    : Colors.black87,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.grey,
                               ),
                             ),
-                            Text(
-                              'Total: ₹${dayTotal.round()}', // 🔥 Use .round()
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w900,
-                                color: _primaryColor,
-                              ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                  child: mode == 'daily'
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Normal Hours Slider
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Normal Shift (Rate ÷ 8)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.grey[700],
+                                  ),
+                                ),
+                                Text(
+                                  '${normalHours.toStringAsFixed(1)} h',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Slider(
+                              value: normalHours,
+                              min: 0,
+                              max: 8,
+                              divisions: 16, // 0.5 hour increments
+                              activeColor: _primaryColor,
+                              onChanged: (val) {
+                                if (val == 8.0 && normalHours != 8.0) {
+                                  HapticFeedback.heavyImpact();
+                                }
+                                setSheetState(() => normalHours = val);
+                              },
+                            ),
+                            const Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '0h (Absent)',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                                Text(
+                                  '8h (Full)',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 24),
+
+                            // Overtime Hours Slider
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Overtime (Rate ÷ 6)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.orange[800],
+                                  ),
+                                ),
+                                Text(
+                                  '${otHours.toStringAsFixed(1)} h',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Slider(
+                              value: otHours,
+                              min: 0,
+                              max: 12, // Let them log up to 12 hours of OT
+                              divisions: 24, // 0.5 hour increments
+                              activeColor: Colors.orange,
+                              onChanged: (val) {
+                                if (val == 0.0 && otHours != 0.0) {
+                                  HapticFeedback.heavyImpact();
+                                }
+                                setSheetState(() => otHours = val);
+                              },
+                            ),
+                            const Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '0h',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                                Text(
+                                  '12h Max',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
+                        )
+                      : _buildPieceContent(
+                          previewRate: previewRate,
+                          tasks: tasks,
+                          predefinedItems: predefinedItems,
+                          pieceCtrl: pieceCtrl,
+                          onPiecesChanged: (val) =>
+                              setSheetState(() => initialPieces = val),
+                          setSheetState: setSheetState,
+                          context: ctx,
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => setSheetState(() {
-                              mode = 'daily';
-                              normalHours = 8.0;
-                              otHours = 0.0;
-                            }),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: mode == 'daily'
-                                    ? _primaryColor
-                                    : Colors.grey[200],
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'Daily Wage',
-                                  style: TextStyle(
-                                    color: mode == 'daily'
-                                        ? Colors.white
-                                        : Colors.black87,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => setSheetState(() => mode = 'piece'),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: mode == 'piece'
-                                    ? _primaryColor
-                                    : Colors.grey[200],
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'Piece Rate',
-                                  style: TextStyle(
-                                    color: mode == 'piece'
-                                        ? Colors.white
-                                        : Colors.black87,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: mode == 'daily'
-                        ? ListView(
-                            padding: const EdgeInsets.all(20),
-                            children: [
-                              // 🔥 NEW: SLIDER 1 (NORMAL HOURS) 🔥
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Normal Shift (Rate ÷ 8)',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.grey[700],
-                                    ),
-                                  ),
-                                  Text(
-                                    '${normalHours.toStringAsFixed(1)} h',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Slider(
-                                value: normalHours,
-                                min: 0,
-                                max: 8,
-                                divisions: 16, // 0.5 hour increments
-                                activeColor: _primaryColor,
-                                onChanged: (val) {
-                                  if (val == 8.0 && normalHours != 8.0)
-                                    HapticFeedback.heavyImpact();
-                                  setSheetState(() => normalHours = val);
-                                },
-                              ),
-                              const Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '0h (Absent)',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                  Text(
-                                    '8h (Full)',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 30),
-
-                              // 🔥 NEW: SLIDER 2 (OVERTIME HOURS) 🔥
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Overtime (Rate ÷ 6)',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.orange[800],
-                                    ),
-                                  ),
-                                  Text(
-                                    '${otHours.toStringAsFixed(1)} h',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Slider(
-                                value: otHours,
-                                min: 0,
-                                max: 12, // Let them log up to 12 hours of OT
-                                divisions: 24, // 0.5 hour increments
-                                activeColor: Colors.orange,
-                                onChanged: (val) {
-                                  if (val == 0.0 && otHours != 0.0)
-                                    HapticFeedback.heavyImpact();
-                                  setSheetState(() => otHours = val);
-                                },
-                              ),
-                              const Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '0h',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                  Text(
-                                    '12h Max',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          )
-                        : _buildPieceContent(
-                            initialPieces,
-                            tasks,
-                            predefinedItems,
-                            pieceCtrl,
-                            setSheetState,
-                            context,
-                          ),
-                  ),
-                  // 🔥 FIX: Account for both Keyboard AND Android 3-Button Nav Bar
-                  Container(
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      10,
-                      20,
-                      (MediaQuery.of(context).viewInsets.bottom > 0
-                              ? MediaQuery.of(context).viewInsets.bottom
-                              : MediaQuery.of(context).padding.bottom) +
-                          20,
-                    ),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              // Resolve the locked wage using the CACHE+DB system:
-                              // - NEW entry: use _draftRate (unsaved) if set, otherwise
-                              //   fall back to the committed DB rate. This means the admin
-                              //   can adjust rate with +/- and immediately log attendance
-                              //   at that new rate WITHOUT pressing Save Changes first.
-                              // - EDIT: always preserve the original locked wage — immune
-                              //   to any rate change, saved or unsaved, forever.
-                              final double committedRate =
-                                  ((_localWorkerData['rate'] ?? 0.0) as num)
-                                      .toDouble();
-                              final double lockedWage = isNewEntry
-                                  ? (_draftRate ?? committedRate)
-                                  : ((currentData['locked_daily_wage'] ?? 0.0)
-                                            as num)
-                                        .toDouble();
-
-                              setState(() {
-                                if (mode == 'daily') {
-                                  _attendanceMap[key] = {
-                                    'fraction': normalHours / 8.0,
-                                    'ot': otHours,
-                                    'pieces': 0.0,
-                                    'tasks': [],
-                                    'mode': 'daily',
-                                    'locked_daily_wage': lockedWage,
-                                  };
-                                } else {
-                                  _attendanceMap[key] = {
-                                    'fraction': 0.0,
-                                    'ot': 0.0,
-                                    'pieces': initialPieces,
-                                    'tasks': tasks,
-                                    'mode': 'piece',
-                                    'locked_daily_wage': lockedWage,
-                                  };
-                                }
-                              });
-                              Navigator.pop(ctx);
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _primaryColor,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            child: const Text('CONFIRM RECORD'),
-                          ),
-                        ),
-                        if (!isNewEntry) ...[
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: () {
-                              setState(() => _attendanceMap.remove(key));
-                              Navigator.pop(ctx);
-                            },
-                            child: const Text(
-                              'Clear Record',
-                              style: TextStyle(color: Colors.red),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
-            );
-          },
-        );
-      },
-    );
+              Container(
+                padding: EdgeInsets.fromLTRB(20, 10, 20, bottomInset),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          // Resolve the locked wage using the CACHE+DB system:
+                          // - NEW entry: use _draftRate (unsaved) if set, otherwise
+                          //   fall back to the committed DB rate. This means the admin
+                          //   can adjust rate with +/- and immediately log attendance
+                          //   at that new rate WITHOUT pressing Save Changes first.
+                          // - EDIT: always preserve the original locked wage — immune
+                          //   to any rate change, saved or unsaved, forever.
+                          final double committedRate =
+                              ((_localWorkerData['rate'] ?? 0.0) as num)
+                                  .toDouble();
+                          final double lockedWage = isNewEntry
+                              ? (_draftRate ?? committedRate)
+                              : ((currentData['locked_daily_wage'] ?? 0.0)
+                                        as num)
+                                    .toDouble();
+
+                          setState(() {
+                            if (mode == 'daily') {
+                              _attendanceMap[key] = {
+                                'fraction': normalHours / 8.0,
+                                'ot': otHours,
+                                'pieces': 0.0,
+                                'tasks': [],
+                                'mode': 'daily',
+                                'locked_daily_wage': lockedWage,
+                              };
+                            } else {
+                              _attendanceMap[key] = {
+                                'fraction': 0.0,
+                                'ot': 0.0,
+                                'pieces': initialPieces,
+                                'tasks': tasks,
+                                'mode': 'piece',
+                                'locked_daily_wage': lockedWage,
+                              };
+                            }
+                          });
+                          Navigator.pop(ctx);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _primaryColor,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: const Text('CONFIRM RECORD'),
+                      ),
+                    ),
+                    if (!isNewEntry) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () {
+                          setState(() => _attendanceMap.remove(key));
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text(
+                          'Clear Record',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (isDesktop) {
+      await showDialog(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 24,
+          ),
+          child: StatefulBuilder(
+            builder: (_, setSheetState) => buildSheetContent(ctx, setSheetState),
+          ),
+        ),
+      );
+    } else {
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        constraints: const BoxConstraints(maxWidth: 600),
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => StatefulBuilder(
+          builder: (_, setSheetState) => buildSheetContent(ctx, setSheetState),
+        ),
+      );
+    }
+
+    Future.delayed(const Duration(milliseconds: 400), pieceCtrl.dispose);
   }
 
-  Widget _buildPieceContent(
-    double initialPieces,
-    List<dynamic> tasks,
-    List<dynamic> predefinedItems,
-    TextEditingController pieceCtrl,
-    StateSetter setSheetState,
-    BuildContext context,
-  ) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
+  Widget _buildPieceContent({
+    required double previewRate,
+    required List<dynamic> tasks,
+    required List<dynamic> predefinedItems,
+    required TextEditingController pieceCtrl,
+    required ValueChanged<double> onPiecesChanged,
+    required StateSetter setSheetState,
+    required BuildContext context,
+  }) {
+    final rateLabel = previewRate % 1 == 0
+        ? previewRate.toInt().toString()
+        : previewRate.toStringAsFixed(2);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
           'STANDARD PIECES',
@@ -3570,18 +3626,16 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
         const SizedBox(height: 10),
         TextField(
           controller: pieceCtrl,
-          keyboardType: TextInputType.number,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText:
-                'Default Pieces (Rate: ₹${_localWorkerData['rate'] ?? 0})',
+            labelText: 'Default Pieces (Rate: ₹$rateLabel)',
             border: const OutlineInputBorder(),
           ),
-          onChanged: (val) =>
-              setSheetState(() => initialPieces = double.tryParse(val) ?? 0.0),
+          onChanged: (val) => onPiecesChanged(double.tryParse(val) ?? 0.0),
         ),
-        const SizedBox(height: 25),
+        const SizedBox(height: 20),
         const Divider(),
-        const SizedBox(height: 15),
+        const SizedBox(height: 10),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -3609,7 +3663,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
         ),
         if (tasks.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: Center(
               child: Text(
                 'No linked jobs logged.',
@@ -3621,6 +3675,10 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
           ...tasks.asMap().entries.map((e) {
             final idx = e.key;
             final t = e.value;
+            final pageNo = (t['page_no'] ?? '').toString().trim();
+            final titleText = pageNo.isNotEmpty
+                ? '${t['name']} (Bill #$pageNo)'
+                : '${t['name']}';
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
               color: Colors.blue[50],
@@ -3631,7 +3689,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
               clipBehavior: Clip.antiAlias,
               child: ListTile(
                 title: Text(
-                  '${t['name']} (Page: ${t['page_no']})',
+                  titleText,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
@@ -3661,7 +3719,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                 ),
               ),
             );
-          }).toList(),
+          }),
       ],
     );
   }
@@ -3679,199 +3737,444 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     bool isSearchingJob = false;
     String? linkedClientName;
     bool isJobFound = false;
+    String? validationError;
+    final excludeWinSemantics = defaultTargetPlatform == TargetPlatform.windows;
 
     await showDialog(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Link Piece Work to Job'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (predefinedItems.isNotEmpty) ...[
-                      const Text(
-                        'Quick Select:',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Wrap(
-                        spacing: 8,
-                        children: predefinedItems
-                            .map(
-                              (item) => ActionChip(
-                                backgroundColor: Colors.blue[50],
-                                label: Text(
-                                  '${item['name']} (₹${item['rate']})',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.blue,
-                                  ),
-                                ),
-                                onPressed: () {
-                                  nameCtrl.text = item['name'];
-                                  rateCtrl.text = item['rate'].toString();
-                                },
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      const SizedBox(height: 15),
-                    ],
-                    TextField(
-                      controller: pageCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Bill No / Job ID',
-                        prefixIcon: Icon(Icons.receipt_long),
-                      ),
-                      onChanged: (val) async {
-                        if (val.trim().isEmpty) {
-                          setDialogState(() {
-                            linkedClientName = null;
-                            isSearchingJob = false;
-                            isJobFound = false;
-                          });
-                          return;
-                        }
-                        setDialogState(() => isSearchingJob = true);
-                        final job = await DatabaseHelper.instance
-                            .getJobByBillNo(val.trim());
-                        setDialogState(() {
-                          isSearchingJob = false;
-                          if (job != null) {
-                            isJobFound = true;
-                            linkedClientName =
-                                '${job['client_name']} • ${job['product_type'] ?? 'Item'}';
-                          } else {
-                            isJobFound = false;
-                            linkedClientName = 'No matching job found';
-                          }
-                        });
-                      },
-                    ),
-                    if (isSearchingJob)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 8.0, left: 12.0),
-                        child: Text(
-                          "Searching...",
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                      )
-                    else if (linkedClientName != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0, left: 4.0),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isJobFound
-                                ? Colors.green.withOpacity(0.1)
-                                : Colors.orange.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: isJobFound
-                                  ? Colors.green.withOpacity(0.3)
-                                  : Colors.orange.withOpacity(0.3),
-                            ),
+          builder: (dialogCtx, setDialogState) {
+            final qPreview = double.tryParse(qtyCtrl.text.trim()) ?? 0;
+            final rPreview = double.tryParse(rateCtrl.text.trim()) ?? 0;
+            final subtotalPreview = qPreview * rPreview;
+
+            return ExcludeSemantics(
+              excluding: excludeWinSemantics,
+              child: Dialog(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                shadowColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+                insetPadding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 24,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          color: _primaryColor,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
                           ),
                           child: Row(
                             children: [
-                              Icon(
-                                isJobFound
-                                    ? Icons.check_circle_rounded
-                                    : Icons.warning_amber_rounded,
-                                color: isJobFound
-                                    ? Colors.green
-                                    : Colors.orange,
-                                size: 16,
+                              Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.link_rounded,
+                                  color: Colors.white,
+                                  size: 19,
+                                ),
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
+                              const SizedBox(width: 12),
+                              const Expanded(
                                 child: Text(
-                                  linkedClientName!,
+                                  'Link Piece Work to Job',
                                   style: TextStyle(
-                                    fontSize: 12,
-                                    color: isJobFound
-                                        ? Colors.green[800]
-                                        : Colors.orange[800],
+                                    color: Colors.white,
+                                    fontSize: 16.5,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  color: Colors.white70,
+                                  size: 20,
+                                ),
+                                onPressed: () => Navigator.pop(ctx),
+                                tooltip: 'Close',
+                                splashRadius: 18,
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    const SizedBox(height: 15),
-                    TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(labelText: 'Task Name'),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: qtyCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Total Pieces',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: rateCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Rate per Piece (₹)',
+                        Flexible(
+                          child: Container(
+                            color: Colors.white,
+                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (predefinedItems.isNotEmpty) ...[
+                                    const Text(
+                                      'Quick Select:',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      children: predefinedItems
+                                          .map(
+                                            (item) => ActionChip(
+                                              backgroundColor: Colors.blue[50],
+                                              label: Text(
+                                                '${item['name']} (₹${item['rate']})',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.blue,
+                                                ),
+                                              ),
+                                              onPressed: () {
+                                                setDialogState(() {
+                                                  nameCtrl.text = item['name'];
+                                                  rateCtrl.text = item['rate']
+                                                      .toString();
+                                                  validationError = null;
+                                                });
+                                              },
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  TextField(
+                                    controller: pageCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Bill No / Job ID (Optional)',
+                                      prefixIcon: Icon(Icons.receipt_long),
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    onChanged: (val) async {
+                                      if (val.trim().isEmpty) {
+                                        setDialogState(() {
+                                          linkedClientName = null;
+                                          isSearchingJob = false;
+                                          isJobFound = false;
+                                        });
+                                        return;
+                                      }
+                                      setDialogState(() => isSearchingJob = true);
+                                      final job = await DatabaseHelper.instance
+                                          .getJobByBillNo(val.trim());
+                                      if (!ctx.mounted) return;
+                                      setDialogState(() {
+                                        isSearchingJob = false;
+                                        if (job != null) {
+                                          isJobFound = true;
+                                          linkedClientName =
+                                              '${job['client_name']} • ${job['product_type'] ?? 'Item'}';
+                                        } else {
+                                          isJobFound = false;
+                                          linkedClientName =
+                                              'No matching job found';
+                                        }
+                                      });
+                                    },
+                                  ),
+                                  if (isSearchingJob)
+                                    const Padding(
+                                      padding: EdgeInsets.only(
+                                        top: 8.0,
+                                        left: 12.0,
+                                      ),
+                                      child: Text(
+                                        'Searching...',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    )
+                                  else if (linkedClientName != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8.0),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: isJobFound
+                                              ? Colors.green.withValues(
+                                                  alpha: 0.1,
+                                                )
+                                              : Colors.orange.withValues(
+                                                  alpha: 0.1,
+                                                ),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          border: Border.all(
+                                            color: isJobFound
+                                                ? Colors.green.withValues(
+                                                    alpha: 0.3,
+                                                  )
+                                                : Colors.orange.withValues(
+                                                    alpha: 0.3,
+                                                  ),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              isJobFound
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons.warning_amber_rounded,
+                                              color: isJobFound
+                                                  ? Colors.green
+                                                  : Colors.orange,
+                                              size: 16,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                linkedClientName!,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: isJobFound
+                                                      ? Colors.green[800]
+                                                      : Colors.orange[800],
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 14),
+                                  TextField(
+                                    controller: nameCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Task Name',
+                                      hintText: 'e.g. Welding, Grinding...',
+                                      prefixIcon: Icon(Icons.work_outline),
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    onChanged: (_) {
+                                      if (validationError != null) {
+                                        setDialogState(
+                                          () => validationError = null,
+                                        );
+                                      }
+                                    },
+                                  ),
+                                  const SizedBox(height: 14),
+                                  LayoutBuilder(
+                                    builder: (_, box) {
+                                      final qtyField = TextField(
+                                        controller: qtyCtrl,
+                                        keyboardType:
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Total Pieces',
+                                          prefixIcon: Icon(
+                                            Icons.format_list_numbered,
+                                          ),
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        onChanged: (_) => setDialogState(() {
+                                          validationError = null;
+                                        }),
+                                      );
+                                      final rateField = TextField(
+                                        controller: rateCtrl,
+                                        keyboardType:
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Rate per Piece (₹)',
+                                          prefixIcon: Icon(
+                                            Icons.currency_rupee,
+                                          ),
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        onChanged: (_) => setDialogState(() {
+                                          validationError = null;
+                                        }),
+                                      );
+                                      if (box.maxWidth < 380) {
+                                        return Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            qtyField,
+                                            const SizedBox(height: 12),
+                                            rateField,
+                                          ],
+                                        );
+                                      }
+                                      return Row(
+                                        children: [
+                                          Expanded(child: qtyField),
+                                          const SizedBox(width: 12),
+                                          Expanded(child: rateField),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                  if (subtotalPreview > 0) ...[
+                                    const SizedBox(height: 12),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.blueGrey[50],
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'Task Total',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.blueGrey[700],
+                                            ),
+                                          ),
+                                          Text(
+                                            '₹${subtotalPreview.round()}',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.bold,
+                                              color: _primaryColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  if (validationError != null) ...[
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.error_outline,
+                                          color: Colors.red,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            validationError!,
+                                            style: const TextStyle(
+                                              color: Colors.red,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                  const SizedBox(height: 18),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(ctx),
+                                        child: const Text('Cancel'),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: _primaryColor,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 20,
+                                            vertical: 12,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                        ),
+                                        onPressed: () {
+                                          final taskName = nameCtrl.text.trim();
+                                          final q = double.tryParse(
+                                            qtyCtrl.text.trim(),
+                                          );
+                                          final r = double.tryParse(
+                                            rateCtrl.text.trim(),
+                                          );
+                                          if (taskName.isEmpty ||
+                                              q == null ||
+                                              q <= 0 ||
+                                              r == null ||
+                                              r <= 0) {
+                                            setDialogState(() {
+                                              validationError =
+                                                  'Enter a Task Name, valid Total Pieces (> 0), and Rate (> 0).';
+                                            });
+                                            return;
+                                          }
+                                          onAdd({
+                                            'id': DateTime.now()
+                                                .millisecondsSinceEpoch
+                                                .toString(),
+                                            'page_no': pageCtrl.text.trim(),
+                                            'name': taskName,
+                                            'qty': q,
+                                            'rate': r,
+                                            'total': q * r,
+                                            'client_name': isJobFound
+                                                ? linkedClientName
+                                                : null,
+                                          });
+                                          Navigator.pop(ctx);
+                                        },
+                                        child: const Text('Add Task'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    if (nameCtrl.text.isEmpty ||
-                        qtyCtrl.text.isEmpty ||
-                        rateCtrl.text.isEmpty)
-                      return;
-                    final q = double.tryParse(qtyCtrl.text) ?? 0;
-                    final r = double.tryParse(rateCtrl.text) ?? 0;
-                    onAdd({
-                      'id': DateTime.now().millisecondsSinceEpoch.toString(),
-                      'page_no': pageCtrl.text,
-                      'name': nameCtrl.text,
-                      'qty': q,
-                      'rate': r,
-                      'total': q * r,
-                      'client_name': isJobFound ? linkedClientName : null,
-                    });
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text('Add Task'),
-                ),
-              ],
             );
           },
         );
       },
     );
+
+    Future.delayed(const Duration(milliseconds: 400), () {
+      pageCtrl.dispose();
+      nameCtrl.dispose();
+      qtyCtrl.dispose();
+      rateCtrl.dispose();
+    });
   }
 
   Future<void> _showAddPaymentDialog() async {
@@ -3926,12 +4229,14 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return Dialog(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              child: Center(
+            return ExcludeSemantics(
+              excluding: defaultTargetPlatform == TargetPlatform.windows,
+              child: Dialog(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                insetPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: ClipRRect(
@@ -4210,11 +4515,13 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                   ),
                 ),
               ),
+              ),
             );
           },
         );
       },
     );
+    Future.delayed(const Duration(milliseconds: 400), amtCtrl.dispose);
   }
 
   Future<void> _openPayslipPreview() async {
@@ -4375,92 +4682,95 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
           final dialogWidth = (screenSize.width * 0.9).clamp(320.0, 950.0);
           final dialogHeight = (screenSize.height * 0.9).clamp(400.0, 850.0);
 
-          return Dialog(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            shadowColor: Colors.transparent,
-            surfaceTintColor: Colors.transparent,
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 20,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: SizedBox(
-                width: dialogWidth,
-                height: dialogHeight,
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      color: const Color(0xFF1E293B),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.picture_as_pdf_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'Payslip Preview (${_localWorkerData['name']} - $_periodLabel)',
-                                style: const TextStyle(
+          return ExcludeSemantics(
+            excluding: defaultTargetPlatform == TargetPlatform.windows,
+            child: Dialog(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              shadowColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 20,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: SizedBox(
+                  width: dialogWidth,
+                  height: dialogHeight,
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
+                        color: const Color(0xFF1E293B),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.picture_as_pdf_rounded,
                                   color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                                  size: 20,
                                 ),
-                              ),
-                            ],
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              color: Colors.white,
-                              size: 22,
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Payslip Preview (${_localWorkerData['name']} - $_periodLabel)',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
-                            onPressed: () => Navigator.pop(ctx),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: Container(
-                        color: Colors.white,
-                        child: PdfPreview(
-                          build: (format) async =>
-                              await WagePdfService.generatePayslip(
-                                workerName:
-                                    _localWorkerData['name'] ?? 'Worker',
-                                periodLabel: _periodLabel,
-                                totalEarned: currentEarned,
-                                totalPaid: currentPaid,
-                                daysWorked: daysWorked,
-                                absentDays: absentDays,
-                                normalHours: totalNormalHours,
-                                otHours: totalOtHours,
-                                pieces: totalPieces,
-                                tasks: totalTasks,
-                                dailyRecords: dailyRecords,
+                            IconButton(
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                                size: 22,
                               ),
-                          pdfFileName: '$docName.pdf',
-                          allowPrinting: true,
-                          allowSharing: true,
-                          canChangePageFormat: false,
-                          canChangeOrientation: false,
-                          canDebug: false,
-                          loadingWidget: const Center(
-                            child: CircularProgressIndicator(),
+                              onPressed: () => Navigator.pop(ctx),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Container(
+                          color: Colors.white,
+                          child: PdfPreview(
+                            build: (format) async =>
+                                await WagePdfService.generatePayslip(
+                                  workerName:
+                                      _localWorkerData['name'] ?? 'Worker',
+                                  periodLabel: _periodLabel,
+                                  totalEarned: currentEarned,
+                                  totalPaid: currentPaid,
+                                  daysWorked: daysWorked,
+                                  absentDays: absentDays,
+                                  normalHours: totalNormalHours,
+                                  otHours: totalOtHours,
+                                  pieces: totalPieces,
+                                  tasks: totalTasks,
+                                  dailyRecords: dailyRecords,
+                                ),
+                            pdfFileName: '$docName.pdf',
+                            allowPrinting: true,
+                            allowSharing: true,
+                            canChangePageFormat: false,
+                            canChangeOrientation: false,
+                            canDebug: false,
+                            loadingWidget: const Center(
+                              child: CircularProgressIndicator(),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

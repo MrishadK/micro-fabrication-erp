@@ -572,19 +572,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       right: 16,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeOutBack,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
         builder: (context, value, child) {
-          return Opacity(
-            opacity: value.clamp(0.0, 1.0),
-            child: Transform.translate(
-              offset: Offset(0, (1 - value) * -20),
-              child: child,
-            ),
+          return Transform.translate(
+            offset: Offset(0, (1 - value) * -20),
+            child: child,
           );
         },
         child: Material(
-          elevation: 8,
+          elevation: 2,
           shadowColor: Colors.black26,
           borderRadius: BorderRadius.circular(15),
           child: Container(
@@ -732,41 +729,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   /// Modern Desktop Left Sidebar (Fixed 250px)
-  /// Uses a solid navy fill so it renders reliably on all Windows 10 GPUs
-  /// (including older Intel HD Graphics 2000/3000 with limited shader support).
+  /// Uses RepaintBoundary + ClipRect + Material solid navy fill and a solid
+  /// 1px border (zero blur BoxShadow or shader gradients) for reliable, fast
+  /// rendering on legacy Intel HD Graphics (32 MB VRAM) Windows 10 systems.
   Widget _buildDesktopSidebar(int selectedIndex) {
-    return Container(
-      width: 250,
-      decoration: BoxDecoration(
-        color: _primaryColor,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 16,
-            offset: const Offset(4, 0),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          // 1. Sidebar Brand Header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.18),
-                        blurRadius: 8,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
+    return RepaintBoundary(
+      child: ClipRect(
+        child: SizedBox(
+          width: 250,
+          height: double.infinity,
+          child: Material(
+            color: _primaryColor,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                border: Border(
+                  right: BorderSide(color: Color(0xFF0C133B), width: 1),
+                ),
+              ),
+              child: Column(
+                children: [
+                  // 1. Sidebar Brand Header
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.black12),
+                          ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: Image.asset(
@@ -876,7 +869,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
           // 4. Bottom Google Drive Cloud Sync Status Widget
           _buildSidebarCloudWidget(),
-        ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1062,6 +1059,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       begin: const Offset(0.02, 0.0),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+    // Skip full-window FadeTransition saveLayer on Windows to reduce 32MB VRAM pressure
+    if (Platform.isWindows) {
+      return SlideTransition(position: offsetAnim, child: child);
+    }
     final fadeAnim = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutCubic,
