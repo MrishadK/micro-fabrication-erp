@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
@@ -22,6 +25,10 @@ class GoogleDriveService {
   static const String _defaultDesktopClientId = String.fromEnvironment(
     'DESKTOP_GOOGLE_CLIENT_ID',
     defaultValue: '540848984717-oc2fa8bvei7jjk55qk3felb5aavflhk2.apps.googleusercontent.com',
+  );
+  static const String _defaultDesktopClientSecret = String.fromEnvironment(
+    'DESKTOP_GOOGLE_CLIENT_SECRET',
+    defaultValue: '',
   );
 
   static final List<String> _scopes = [
@@ -125,7 +132,8 @@ class GoogleDriveService {
     }
 
     clientId ??= Platform.environment['DESKTOP_GOOGLE_CLIENT_ID'] ?? _defaultDesktopClientId;
-    clientSecret ??= Platform.environment['DESKTOP_GOOGLE_CLIENT_SECRET'];
+    clientSecret ??= Platform.environment['DESKTOP_GOOGLE_CLIENT_SECRET'] ??
+        (_defaultDesktopClientSecret.isNotEmpty ? _defaultDesktopClientSecret : null);
 
     return {
       'client_id': clientId,
@@ -165,27 +173,133 @@ class GoogleDriveService {
     return (secret != null && secret.isNotEmpty) ? secret : null;
   }
 
-  /// Desktop Sign In via Loopback OAuth
+  /// Generates a URL-safe random string for PKCE code_verifier / OAuth state.
+  static String _generateRandomUrlSafe(int length) {
+    const chars =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-._~';
+    final rnd = Random.secure();
+    return List.generate(length, (_) => chars[rnd.nextInt(chars.length)]).join();
+  }
+
+  /// Desktop Sign In via RFC 8252 Loopback OAuth (127.0.0.1 IPv4).
+  /// Avoids Windows 10 `localhost` IPv4/IPv6 mismatch and handles `/favicon.ico`
+  /// or error cases cleanly by always returning an HTML page to the browser.
   Future<bool> _signInDesktop() async {
+    HttpServer? server;
     try {
       final clientId = await _getConfiguredClientId();
       _desktopAuthClient?.close();
       _desktopAuthClient = null;
 
-      final client = await clientViaUserConsent(
-        clientId,
-        _scopes,
-        (url) async {
-          final uri = Uri.parse(url);
-          if (await canLaunchUrl(uri)) {
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          } else {
-            throw 'Could not launch Google Sign-In URL: $url';
-          }
-        },
-        customPostAuthPage: _buildPostAuthHtml(),
-      );
+      // Bind explicit IPv4 loopback 127.0.0.1 so Chrome/Edge on Windows 10 never
+      // hits ::1 vs 127.0.0.1 DNS resolution failures.
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final redirectUri = 'http://127.0.0.1:${server.port}';
 
+      final codeVerifier = _generateRandomUrlSafe(64);
+      final state = _generateRandomUrlSafe(32);
+      final challengeBytes = sha256.convert(ascii.encode(codeVerifier)).bytes;
+      final codeChallenge = base64UrlEncode(challengeBytes).replaceAll('=', '');
+
+      final authUri = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
+        'client_id': clientId.identifier,
+        'response_type': 'code',
+        'redirect_uri': redirectUri,
+        'scope': _scopes.join(' '),
+        'code_challenge': codeChallenge,
+        'code_challenge_method': 'S256',
+        'access_type': 'offline',
+        'prompt': 'consent',
+        'state': state,
+      });
+
+      if (await canLaunchUrl(authUri)) {
+        await launchUrl(authUri, mode: LaunchMode.externalApplication);
+      } else {
+        throw 'Could not launch Google Sign-In URL';
+      }
+
+      AccessCredentials? credentials;
+      await for (final request
+          in server.timeout(const Duration(minutes: 5))) {
+        // Ignore browser preconnects / favicon requests without aborting login
+        if (request.uri.path == '/favicon.ico') {
+          request.response.statusCode = HttpStatus.notFound;
+          await request.response.close();
+          continue;
+        }
+
+        final params = request.uri.queryParameters;
+        final error = params['error'];
+        final code = params['code'];
+        final returnedState = params['state'];
+
+        String? failureMsg;
+        if (error != null) {
+          failureMsg = 'Google authorization cancelled or denied ($error).';
+        } else if (returnedState != state) {
+          failureMsg = 'Security state mismatch. Please retry Sign In.';
+        } else if (code == null || code.isEmpty) {
+          failureMsg = 'Missing authorization code from Google.';
+        } else {
+          try {
+            final tokenBody = <String, String>{
+              'client_id': clientId.identifier,
+              if (clientId.secret != null && clientId.secret!.isNotEmpty)
+                'client_secret': clientId.secret!,
+              'code': code,
+              'code_verifier': codeVerifier,
+              'redirect_uri': redirectUri,
+              'grant_type': 'authorization_code',
+            };
+            final tokenRes = await http.post(
+              Uri.https('oauth2.googleapis.com', '/token'),
+              headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+              body: tokenBody,
+            );
+            final Map<String, dynamic> json =
+                jsonDecode(tokenRes.body) as Map<String, dynamic>;
+            if (tokenRes.statusCode != 200 || json['access_token'] == null) {
+              final errDesc = json['error_description'] ?? json['error'] ?? tokenRes.body;
+              failureMsg = 'Token exchange failed: $errDesc';
+            } else {
+              final accessTokenStr = json['access_token'] as String;
+              final refreshTokenStr = json['refresh_token'] as String?;
+              final expiresIn = (json['expires_in'] as num?)?.toInt() ?? 3600;
+              final expiry =
+                  DateTime.now().toUtc().add(Duration(seconds: expiresIn));
+              credentials = AccessCredentials(
+                AccessToken('Bearer', accessTokenStr, expiry),
+                refreshTokenStr,
+                _scopes,
+              );
+            }
+          } catch (e) {
+            failureMsg = 'Could not reach Google servers: $e';
+          }
+        }
+
+        // Always return a valid HTML response so the browser never shows a broken page
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..headers.set('content-type', 'text/html; charset=UTF-8')
+          ..write(
+            failureMsg == null
+                ? _buildPostAuthHtml()
+                : _buildPostAuthErrorHtml(failureMsg),
+          );
+        await request.response.flush();
+        await request.response.close();
+
+        if (failureMsg != null) {
+          throw failureMsg;
+        }
+        break;
+      }
+
+      if (credentials == null) return false;
+
+      final client = autoRefreshingClient(clientId, credentials, http.Client());
       _desktopAuthClient = client;
 
       // Save credentials for silent sign-in
@@ -211,7 +325,35 @@ class GoogleDriveService {
     } catch (e) {
       debugPrint("Desktop Sign-in failed: $e");
       return false;
+    } finally {
+      await server?.close(force: true);
     }
+  }
+
+  static String _buildPostAuthErrorHtml(String errorMessage) {
+    final safeMsg = const HtmlEscape().convert(errorMessage);
+    return '''<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Google Drive Sign-In Error • Micro</title>
+  <style>
+    body { font-family: "Segoe UI", sans-serif; background: #FEF2F2; color: #111827;
+           display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+    .card { background: #FFF; border: 1px solid #FECACA; border-radius: 16px;
+            max-width: 440px; padding: 32px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.06); }
+    h1 { font-size: 20px; color: #991B1B; margin-bottom: 10px; }
+    p { font-size: 14px; color: #4B5563; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Google Drive Connection Failed</h1>
+    <p>$safeMsg</p>
+    <p style="margin-top:14px;font-size:12px;color:#6B7280;">You may close this tab and try again in Micro Manager.</p>
+  </div>
+</body>
+</html>''';
   }
 
   /// Silent Sign In on app startup

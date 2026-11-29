@@ -871,11 +871,7 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
               margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF1A237E), Color(0xFF5C6BC0)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: const Color(0xFF1A237E),
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(

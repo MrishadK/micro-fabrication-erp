@@ -221,13 +221,7 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [_primary, _primary.withValues(alpha: 0.9)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
+                        color: _primary,
                         child: Row(
                           children: [
                             Container(

@@ -267,14 +267,7 @@ class _WagesViewState extends State<WagesView> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 16, vertical: 14),
                                     decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFFEFF6FF),
-                                          Color(0xFFF8FAFC)
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
+                                      color: const Color(0xFFEFF6FF),
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                           color: const Color(0xFFBFDBFE)),

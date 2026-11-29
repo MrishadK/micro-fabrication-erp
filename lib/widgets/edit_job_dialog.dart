@@ -302,13 +302,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [primaryColor, primaryColor.withValues(alpha: 0.9)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
+                        color: primaryColor,
                         child: Row(
                           children: [
                             Container(

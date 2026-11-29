@@ -731,18 +731,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   /// Modern Desktop Left Sidebar (Fixed 250px)
+  /// Uses a solid navy fill so it renders reliably on all Windows 10 GPUs
+  /// (including older Intel HD Graphics 2000/3000 with limited shader support).
   Widget _buildDesktopSidebar(int selectedIndex) {
     return Container(
       width: 250,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [_primaryColor, const Color(0xFF0C133B)],
-        ),
+        color: _primaryColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.12),
+            color: Colors.black.withValues(alpha: 0.12),
             blurRadius: 16,
             offset: const Offset(4, 0),
           ),

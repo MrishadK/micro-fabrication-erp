@@ -614,13 +614,7 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
   Widget _buildLeftHeroPanel() {
     return Container(
       padding: const EdgeInsets.all(44),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_primary, const Color(0xFF0D144A)],
-        ),
-      ),
+      color: _primary,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

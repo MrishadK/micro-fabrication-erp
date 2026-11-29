@@ -113,17 +113,7 @@ class _WindowsSplashScreenState extends State<WindowsSplashScreen>
     return Container(
       width: 330,
       height: 506,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0F172A), // Dark slate navy
-            Color(0xFF1E293B),
-            Color(0xFF172554), // Deep industrial blue
-          ],
-        ),
-      ),
+      color: const Color(0xFF0F172A),
       child: Stack(
         children: [
           // Top-left curved decorative glow

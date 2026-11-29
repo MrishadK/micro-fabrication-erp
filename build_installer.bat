@@ -6,7 +6,11 @@ echo ====================================================================
 echo.
 
 echo [1/3] Compiling obfuscated Windows release with stripped debug symbols...
-call flutter build windows --release --obfuscate --split-debug-info=build\windows\symbols
+set "OAUTH_DEFINES="
+if exist "desktop_oauth.json" (
+    for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "$j=Get-Content 'desktop_oauth.json' -Raw|ConvertFrom-Json; $o=if($j.installed){$j.installed}else{$j}; Write-Output ('--dart-define=DESKTOP_GOOGLE_CLIENT_ID='+$o.client_id+' --dart-define=DESKTOP_GOOGLE_CLIENT_SECRET='+$o.client_secret)"`) do set "OAUTH_DEFINES=%%I"
+)
+call flutter build windows --release --obfuscate --split-debug-info=build\windows\symbols %OAUTH_DEFINES%
 if %errorlevel% neq 0 (
     echo.
     echo [ERROR] Flutter build failed!
