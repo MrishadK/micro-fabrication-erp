@@ -2236,9 +2236,66 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     0.0,
                     (sum, w) => sum + (w['total'] as num).toDouble(),
                   );
+                  double totalPieceQty = workers.fold(
+                    0.0,
+                    (sum, w) => sum + ((w['qty'] as num?)?.toDouble() ?? 0.0),
+                  );
+                  int jobTargetQty = DatabaseHelper.extractJobTargetQty(
+                    currentJob,
+                  );
+                  double pieceRemaining = jobTargetQty - totalPieceQty;
 
                   return Column(
                     children: [
+                      if (jobTargetQty > 0)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: pieceRemaining == 0
+                                ? Colors.green[50]
+                                : Colors.indigo[50],
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: pieceRemaining == 0
+                                  ? Colors.green[200]!
+                                  : Colors.indigo[200]!,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "Job Qty: $jobTargetQty  •  Done: ${DatabaseHelper.formatPieceQty(totalPieceQty)}",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: Colors.blueGrey[800],
+                                ),
+                              ),
+                              Text(
+                                pieceRemaining > 0
+                                    ? "${DatabaseHelper.formatPieceQty(pieceRemaining)} Rem"
+                                    : pieceRemaining == 0
+                                    ? "0 Rem (Complete)"
+                                    : "+${DatabaseHelper.formatPieceQty(-pieceRemaining)} Extra",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  color: pieceRemaining < 0
+                                      ? Colors.orange[800]
+                                      : pieceRemaining == 0
+                                      ? Colors.green[800]
+                                      : Colors.indigo[900],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ...workers.map((work) {
                         return Container(
                           margin: const EdgeInsets.only(bottom: 12),

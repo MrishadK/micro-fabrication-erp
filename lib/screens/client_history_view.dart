@@ -1422,6 +1422,70 @@ class _DetailedJobCardState extends ConsumerState<_DetailedJobCard> {
                   ),
                 ),
 
+                if (((widget.job['piece_done_sum'] as num?)?.toDouble() ??
+                        0.0) >
+                    0) ...[
+                  const SizedBox(height: 6),
+                  Builder(
+                    builder: (_) {
+                      final double done =
+                          ((widget.job['piece_done_sum'] as num?)
+                                  ?.toDouble() ??
+                              0.0);
+                      final int target = DatabaseHelper.extractJobTargetQty(
+                        widget.job,
+                      );
+                      final double rem = target - done;
+                      final String label = target > 0
+                          ? (rem > 0
+                                ? "Piece Work: ${DatabaseHelper.formatPieceQty(done)} / $target Done • ${DatabaseHelper.formatPieceQty(rem)} Rem"
+                                : rem == 0
+                                ? "Piece Work: ${DatabaseHelper.formatPieceQty(done)} / $target Complete"
+                                : "Piece Work: ${DatabaseHelper.formatPieceQty(done)} / $target (+${DatabaseHelper.formatPieceQty(-rem)} Extra)")
+                          : "Piece Work: ${DatabaseHelper.formatPieceQty(done)} pcs done";
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: target > 0 && rem == 0
+                              ? Colors.green.withValues(alpha: 0.12)
+                              : Colors.indigo.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.precision_manufacturing_outlined,
+                              size: 13,
+                              color: target > 0 && rem == 0
+                                  ? Colors.green[800]
+                                  : Colors.indigo[800],
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: target > 0 && rem == 0
+                                      ? Colors.green[900]
+                                      : Colors.indigo[900],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+
                 if (!_isLoadingPayments && _payments.isNotEmpty) ...[
                   const Divider(height: 24),
                   Row(

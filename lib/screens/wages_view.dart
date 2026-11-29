@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../database_helper.dart';
+import '../providers.dart';
 import 'package:printing/printing.dart';
 import '../services/wage_pdf.dart';
 
@@ -1277,6 +1279,13 @@ class _WagesViewState extends State<WagesView> {
           listData,
         );
         _loadData();
+        if (mounted) {
+          try {
+            ProviderScope.containerOf(context, listen: false)
+                .read(dbRefreshTriggerProvider.notifier)
+                .state++;
+          } catch (_) {}
+        }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -3475,6 +3484,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                         )
                       : _buildPieceContent(
                           previewRate: previewRate,
+                          dayKey: key,
                           tasks: tasks,
                           predefinedItems: predefinedItems,
                           pieceCtrl: pieceCtrl,
@@ -3600,6 +3610,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
 
   Widget _buildPieceContent({
     required double previewRate,
+    required String dayKey,
     required List<dynamic> tasks,
     required List<dynamic> predefinedItems,
     required TextEditingController pieceCtrl,
@@ -3650,11 +3661,15 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
             ),
             TextButton.icon(
               onPressed: () async {
-                await _showAddPieceTaskDialog(context, predefinedItems, (
-                  newTask,
-                ) {
-                  setSheetState(() => tasks.add(newTask));
-                });
+                await _showAddPieceTaskDialog(
+                  context,
+                  predefinedItems,
+                  dayKey: dayKey,
+                  currentDayTasks: tasks,
+                  onAdd: (newTask) {
+                    setSheetState(() => tasks.add(newTask));
+                  },
+                );
               },
               icon: const Icon(Icons.add_circle, size: 16),
               label: const Text('ADD SPECIFIC JOB'),
@@ -3726,9 +3741,11 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
 
   Future<void> _showAddPieceTaskDialog(
     BuildContext context,
-    List<dynamic> predefinedItems,
-    Function(Map<String, dynamic>) onAdd,
-  ) async {
+    List<dynamic> predefinedItems, {
+    required String dayKey,
+    required List<dynamic> currentDayTasks,
+    required Function(Map<String, dynamic>) onAdd,
+  }) async {
     final pageCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     final qtyCtrl = TextEditingController();
@@ -3737,6 +3754,10 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     bool isSearchingJob = false;
     String? linkedClientName;
     bool isJobFound = false;
+    String canonicalBillKey = '';
+    int jobTargetQty = 0;
+    double alreadyDonePieces = 0.0;
+    int lookupSeq = 0;
     String? validationError;
     final excludeWinSemantics = defaultTargetPlatform == TargetPlatform.windows;
 
@@ -3748,6 +3769,9 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
             final qPreview = double.tryParse(qtyCtrl.text.trim()) ?? 0;
             final rPreview = double.tryParse(rateCtrl.text.trim()) ?? 0;
             final subtotalPreview = qPreview * rPreview;
+            final enteringNow = qPreview > 0 ? qPreview : 0.0;
+            final totalDoneWithInput = alreadyDonePieces + enteringNow;
+            final double remainingAfter = jobTargetQty - totalDoneWithInput;
 
             return ExcludeSemantics(
               excluding: excludeWinSemantics,
@@ -3867,28 +3891,81 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                       border: OutlineInputBorder(),
                                     ),
                                     onChanged: (val) async {
-                                      if (val.trim().isEmpty) {
+                                      final trimmed = val.trim();
+                                      final seq = ++lookupSeq;
+                                      if (trimmed.isEmpty) {
                                         setDialogState(() {
                                           linkedClientName = null;
                                           isSearchingJob = false;
                                           isJobFound = false;
+                                          canonicalBillKey = '';
+                                          jobTargetQty = 0;
+                                          alreadyDonePieces = 0.0;
                                         });
                                         return;
                                       }
                                       setDialogState(() => isSearchingJob = true);
                                       final job = await DatabaseHelper.instance
-                                          .getJobByBillNo(val.trim());
-                                      if (!ctx.mounted) return;
+                                          .getJobByBillNo(trimmed);
+                                      double otherWorkersDone = 0.0;
+                                      int targetQty = 0;
+                                      String matchedKey = trimmed;
+                                      if (job != null) {
+                                        targetQty =
+                                            DatabaseHelper.extractJobTargetQty(
+                                              job,
+                                            );
+                                        matchedKey =
+                                            DatabaseHelper.resolveJobBillKey(
+                                              job,
+                                            );
+                                        final int? workerId =
+                                            _localWorkerData['id'] as int?;
+                                        otherWorkersDone = await DatabaseHelper
+                                            .instance
+                                            .getPieceDoneForJob(
+                                              matchedKey,
+                                              excludeWorkerId: workerId,
+                                            );
+                                      }
+                                      if (!ctx.mounted || seq != lookupSeq) {
+                                        return;
+                                      }
                                       setDialogState(() {
                                         isSearchingJob = false;
                                         if (job != null) {
                                           isJobFound = true;
-                                          linkedClientName =
-                                              '${job['client_name']} • ${job['product_type'] ?? 'Item'}';
+                                          canonicalBillKey = matchedKey;
+                                          final cName =
+                                              (job['client_name'] ?? '')
+                                                  .toString()
+                                                  .trim();
+                                          linkedClientName = cName.isNotEmpty
+                                              ? cName
+                                              : 'Unknown Client';
+                                          jobTargetQty = targetQty;
+                                          final sameWorkerOtherDays =
+                                              DatabaseHelper.sumAttendanceMapPiecesForBill(
+                                                _attendanceMap,
+                                                matchedKey,
+                                                excludeDateKey: dayKey,
+                                              );
+                                          final currentDayDone =
+                                              DatabaseHelper.sumTasksPiecesForBill(
+                                                currentDayTasks,
+                                                matchedKey,
+                                              );
+                                          alreadyDonePieces =
+                                              otherWorkersDone +
+                                              sameWorkerOtherDays +
+                                              currentDayDone;
                                         } else {
                                           isJobFound = false;
+                                          canonicalBillKey = '';
                                           linkedClientName =
                                               'No matching job found';
+                                          jobTargetQty = 0;
+                                          alreadyDonePieces = 0.0;
                                         }
                                       });
                                     },
@@ -3911,11 +3988,11 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                     Padding(
                                       padding: const EdgeInsets.only(top: 8.0),
                                       child: Container(
-                                        padding: const EdgeInsets.all(8),
+                                        padding: const EdgeInsets.all(10),
                                         decoration: BoxDecoration(
                                           color: isJobFound
                                               ? Colors.green.withValues(
-                                                  alpha: 0.1,
+                                                  alpha: 0.08,
                                                 )
                                               : Colors.orange.withValues(
                                                   alpha: 0.1,
@@ -3926,37 +4003,141 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                           border: Border.all(
                                             color: isJobFound
                                                 ? Colors.green.withValues(
-                                                    alpha: 0.3,
+                                                    alpha: 0.35,
                                                   )
                                                 : Colors.orange.withValues(
                                                     alpha: 0.3,
                                                   ),
                                           ),
                                         ),
-                                        child: Row(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
-                                            Icon(
-                                              isJobFound
-                                                  ? Icons.check_circle_rounded
-                                                  : Icons.warning_amber_rounded,
-                                              color: isJobFound
-                                                  ? Colors.green
-                                                  : Colors.orange,
-                                              size: 16,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                linkedClientName!,
-                                                style: TextStyle(
-                                                  fontSize: 12,
+                                            Row(
+                                              children: [
+                                                Icon(
+                                                  isJobFound
+                                                      ? Icons
+                                                            .check_circle_rounded
+                                                      : Icons
+                                                            .warning_amber_rounded,
                                                   color: isJobFound
-                                                      ? Colors.green[800]
-                                                      : Colors.orange[800],
-                                                  fontWeight: FontWeight.bold,
+                                                      ? Colors.green[700]
+                                                      : Colors.orange,
+                                                  size: 16,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    linkedClientName!,
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      color: isJobFound
+                                                          ? Colors.green[900]
+                                                          : Colors.orange[800],
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            if (isJobFound &&
+                                                jobTargetQty > 0) ...[
+                                              const SizedBox(height: 8),
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      'Job Qty: $jobTargetQty  •  Done: ${DatabaseHelper.formatPieceQty(alreadyDonePieces)}'
+                                                      '${enteringNow > 0 ? ' (+${DatabaseHelper.formatPieceQty(enteringNow)})' : ''}',
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: Colors
+                                                            .blueGrey[800],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 3,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: remainingAfter < 0
+                                                          ? Colors.orange[100]
+                                                          : remainingAfter == 0
+                                                          ? Colors.green[100]
+                                                          : const Color(
+                                                              0xFFE0E7FF,
+                                                            ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            6,
+                                                          ),
+                                                    ),
+                                                    child: Text(
+                                                      remainingAfter < 0
+                                                          ? 'Over +${DatabaseHelper.formatPieceQty(-remainingAfter)}'
+                                                          : remainingAfter == 0
+                                                          ? '0 Rem (Complete)'
+                                                          : '${DatabaseHelper.formatPieceQty(remainingAfter)} Rem',
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        color:
+                                                            remainingAfter < 0
+                                                            ? Colors.orange[900]
+                                                            : remainingAfter ==
+                                                                  0
+                                                            ? Colors.green[900]
+                                                            : _primaryColor,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 6),
+                                              ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(3),
+                                                child: LinearProgressIndicator(
+                                                  value:
+                                                      (totalDoneWithInput /
+                                                              jobTargetQty)
+                                                          .clamp(0.0, 1.0),
+                                                  minHeight: 4,
+                                                  backgroundColor:
+                                                      Colors.grey[200],
+                                                  valueColor:
+                                                      AlwaysStoppedAnimation(
+                                                        remainingAfter < 0
+                                                            ? Colors.orange[700]!
+                                                            : remainingAfter ==
+                                                                  0
+                                                            ? Colors.green[600]!
+                                                            : _primaryColor,
+                                                      ),
                                                 ),
                                               ),
-                                            ),
+                                            ] else if (isJobFound &&
+                                                totalDoneWithInput > 0) ...[
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                'Total logged on this bill: ${DatabaseHelper.formatPieceQty(totalDoneWithInput)} pcs',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.blueGrey[700],
+                                                ),
+                                              ),
+                                            ],
                                           ],
                                         ),
                                       ),
@@ -4138,7 +4319,11 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                             'id': DateTime.now()
                                                 .millisecondsSinceEpoch
                                                 .toString(),
-                                            'page_no': pageCtrl.text.trim(),
+                                            'page_no':
+                                                isJobFound &&
+                                                    canonicalBillKey.isNotEmpty
+                                                ? canonicalBillKey
+                                                : pageCtrl.text.trim(),
                                             'name': taskName,
                                             'qty': q,
                                             'rate': r,

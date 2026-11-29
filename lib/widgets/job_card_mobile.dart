@@ -695,11 +695,13 @@ class JobCardMobile extends StatelessWidget {
         ? "All Materials Used"
         : "Rem: ${remainingMats.join(', ')}";
 
-    final int targetQty = (job['target_qty'] as int?) ?? 0;
+    final int targetQty = DatabaseHelper.extractJobTargetQty(job);
     final int deliveredQty = (job['delivered_sum'] as int?) ?? 0;
     final double progress = targetQty > 0
         ? (deliveredQty / targetQty).clamp(0.0, 1.0)
         : 0.0;
+    final double pieceDoneQty =
+        (job['piece_done_sum'] as num?)?.toDouble() ?? 0.0;
 
     return Container(
       margin: margin ?? const EdgeInsets.only(bottom: 16),
@@ -974,6 +976,76 @@ class JobCardMobile extends StatelessWidget {
                                     ),
                                   ],
                                 ),
+                              if (pieceDoneQty > 0) ...[
+                                const SizedBox(height: 8),
+                                if (targetQty > 0) ...[
+                                  Builder(
+                                    builder: (_) {
+                                      final double pieceRem =
+                                          targetQty - pieceDoneQty;
+                                      final Color barColor = pieceRem < 0
+                                          ? Colors.orange[700]!
+                                          : pieceRem == 0
+                                          ? Colors.green[600]!
+                                          : const Color(0xFF1A237E);
+                                      return Column(
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                "Piece Work",
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: Colors.grey[600],
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              Text(
+                                                pieceRem > 0
+                                                    ? "${DatabaseHelper.formatPieceQty(pieceDoneQty)} / $targetQty • ${DatabaseHelper.formatPieceQty(pieceRem)} Rem"
+                                                    : pieceRem == 0
+                                                    ? "${DatabaseHelper.formatPieceQty(pieceDoneQty)} / $targetQty • Complete"
+                                                    : "${DatabaseHelper.formatPieceQty(pieceDoneQty)} / $targetQty • +${DatabaseHelper.formatPieceQty(-pieceRem)} Extra",
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: barColor,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(2),
+                                            child: LinearProgressIndicator(
+                                              value:
+                                                  (pieceDoneQty / targetQty)
+                                                      .clamp(0.0, 1.0),
+                                              minHeight: 4,
+                                              backgroundColor: Colors.grey[200],
+                                              valueColor:
+                                                  AlwaysStoppedAnimation(
+                                                    barColor,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ] else
+                                  Text(
+                                    "Piece Work: ${DatabaseHelper.formatPieceQty(pieceDoneQty)} pcs done",
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.indigo[700],
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                              ],
                             ],
                           ),
                         ),

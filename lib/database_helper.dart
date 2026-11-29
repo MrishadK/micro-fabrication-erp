@@ -692,11 +692,137 @@ class DatabaseHelper {
     );
   }
 
+  /// Extracts the ordered output product quantity from a job row, falling back
+  /// to the serialized `items['out']` sum when `target_qty` is absent or zero.
+  static int extractJobTargetQty(Map<String, dynamic> job) {
+    final direct = (job['target_qty'] as num?)?.toInt() ?? 0;
+    if (direct > 0) return direct;
+    final rawItems = job['items']?.toString() ?? '';
+    if (!rawItems.startsWith('{')) return 0;
+    try {
+      final decoded = jsonDecode(rawItems);
+      final outList = (decoded is Map ? decoded['out'] : null) as List?;
+      if (outList == null) return 0;
+      int sum = 0;
+      for (final item in outList) {
+        if (item is Map) {
+          sum += (item['qty'] as num?)?.toInt() ?? 0;
+        }
+      }
+      return sum;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Returns the canonical bill/job key used to link piece-work tasks to a job.
+  static String resolveJobBillKey(Map<String, dynamic> job) {
+    final billNo = (job['bill_no'] ?? '').toString().trim();
+    if (billNo.isNotEmpty) return billNo;
+    return (job['id'] ?? '').toString().trim();
+  }
+
+  /// Formats a piece quantity without trailing `.0` when whole.
+  static String formatPieceQty(double v) =>
+      v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(1);
+
+  /// Sums piece quantities matching [billNo] inside a single task list.
+  static double sumTasksPiecesForBill(Iterable<dynamic> tasks, String billNo) {
+    final cleanBill = billNo.trim();
+    if (cleanBill.isEmpty) return 0.0;
+    double total = 0.0;
+    for (final task in tasks) {
+      if (task is Map &&
+          (task['page_no']?.toString().trim() ?? '') == cleanBill) {
+        total += (task['qty'] as num?)?.toDouble() ?? 0.0;
+      }
+    }
+    return total;
+  }
+
+  /// Sums piece quantities matching [billNo] across an in-memory attendance map.
+  static double sumAttendanceMapPiecesForBill(
+    Map<String, dynamic> attendanceMap,
+    String billNo, {
+    String? excludeDateKey,
+  }) {
+    double total = 0.0;
+    attendanceMap.forEach((dateKey, entry) {
+      if (excludeDateKey != null && dateKey == excludeDateKey) return;
+      if (entry is Map && entry['tasks'] is Iterable) {
+        total += sumTasksPiecesForBill(entry['tasks'] as Iterable, billNo);
+      }
+    });
+    return total;
+  }
+
+  Future<Map<String, double>> getPieceWorkTotalsByBill({
+    int? excludeWorkerId,
+  }) async {
+    final db = await instance.database;
+    final whereParts = <String>[
+      "tasks != '[]'",
+      "tasks IS NOT NULL",
+      if (excludeWorkerId != null) "worker_id != ?",
+    ];
+    final rows = await db.query(
+      'worker_attendance',
+      columns: ['tasks'],
+      where: whereParts.join(' AND '),
+      whereArgs: excludeWorkerId != null ? [excludeWorkerId] : null,
+    );
+
+    final Map<String, double> totals = {};
+    for (final row in rows) {
+      try {
+        final decoded = jsonDecode(row['tasks'] as String);
+        if (decoded is! List) continue;
+        for (final task in decoded) {
+          if (task is! Map) continue;
+          final pageNo = (task['page_no'] ?? '').toString().trim();
+          if (pageNo.isEmpty) continue;
+          final qty = (task['qty'] as num?)?.toDouble() ?? 0.0;
+          if (qty <= 0) continue;
+          totals[pageNo] = (totals[pageNo] ?? 0.0) + qty;
+        }
+      } catch (e) {
+        debugPrint('Error aggregating piece work totals: $e');
+      }
+    }
+    return totals;
+  }
+
+  Future<double> getPieceDoneForJob(
+    String billNo, {
+    int? excludeWorkerId,
+  }) async {
+    final cleanBill = billNo.trim();
+    if (cleanBill.isEmpty) return 0.0;
+    final totals = await getPieceWorkTotalsByBill(
+      excludeWorkerId: excludeWorkerId,
+    );
+    return totals[cleanBill] ?? 0.0;
+  }
+
+  Future<List<Map<String, dynamic>>> _attachPieceDoneSums(
+    List<Map<String, Object?>> rows,
+  ) async {
+    if (rows.isEmpty) return [];
+    final totals = await getPieceWorkTotalsByBill();
+    return rows.map((row) {
+      final mutable = Map<String, dynamic>.from(row);
+      final billKey = resolveJobBillKey(mutable);
+      mutable['piece_done_sum'] = totals[billKey] ?? 0.0;
+      return mutable;
+    }).toList();
+  }
+
   Future<List<Map<String, dynamic>>> getActiveJobs() async {
     final db = await instance.database;
-    return await db.rawQuery(
+    final rows = await db.rawQuery(
       "SELECT j.*, COALESCE(SUM(d.qty_delivered), 0) as delivered_sum, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE job_id = j.id) as paid_sum FROM jobs j LEFT JOIN deliveries d ON j.id = d.job_id GROUP BY j.id ORDER BY j.created_at ASC",
     );
+    return _attachPieceDoneSums(rows);
   }
 
   Future<List<Map<String, dynamic>>> getHistoryJobs(String query) async {
@@ -710,16 +836,18 @@ class DatabaseHelper {
       args.addAll(['%$query%', '%$query%']);
     }
     sql += " ORDER BY j.completed_at DESC";
-    return await db.rawQuery(sql, args);
+    final rows = await db.rawQuery(sql, args);
+    return _attachPieceDoneSums(rows);
   }
 
   Future<List<Map<String, dynamic>>> getClientHistory(String query) async {
     final db = await instance.database;
     if (query.isEmpty) return [];
-    return await db.rawQuery(
+    final rows = await db.rawQuery(
       "SELECT j.*, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE job_id = j.id) as paid_sum FROM jobs j WHERE j.client_name LIKE ? OR j.client_phone LIKE ? ORDER BY j.created_at DESC",
       ['$query%', '$query%'],
     );
+    return _attachPieceDoneSums(rows);
   }
 
   Future<List<Map<String, dynamic>>> getClientUnpaidBills(
@@ -1031,14 +1159,28 @@ class DatabaseHelper {
   }
 
   Future<Map<String, dynamic>?> getJobByBillNo(String billNo) async {
+    final cleanBill = billNo.trim();
+    if (cleanBill.isEmpty) return null;
     final db = await instance.database;
     final result = await db.query(
       'jobs',
-      where: 'bill_no = ?',
-      whereArgs: [billNo],
+      where: 'TRIM(bill_no) = ?',
+      whereArgs: [cleanBill],
       limit: 1,
     );
-    return result.isNotEmpty ? result.first : null;
+    if (result.isNotEmpty) return result.first;
+
+    final parsedId = int.tryParse(cleanBill);
+    if (parsedId != null) {
+      final idResult = await db.query(
+        'jobs',
+        where: "id = ? AND (bill_no IS NULL OR TRIM(bill_no) = '')",
+        whereArgs: [parsedId],
+        limit: 1,
+      );
+      if (idResult.isNotEmpty) return idResult.first;
+    }
+    return null;
   }
 
   Future<List<Map<String, dynamic>>> getWorkersForJob(String billNo) async {
