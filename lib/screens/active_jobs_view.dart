@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import '../providers.dart';
 import '../widgets/job_card_mobile.dart';
+import '../widgets/responsive_two_column_list.dart';
 import '../services/ai_auditor_service.dart';
 import '../database_helper.dart';
 import '../widgets/edit_job_dialog.dart';
@@ -563,21 +564,24 @@ class _ActiveJobsViewState extends ConsumerState<ActiveJobsView> {
                     ),
                   ),
 
-                  // SCROLLABLE LIST
+                  // SCROLLABLE LIST / 2xN GRID
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh: () async => ref.refresh(activeJobsProvider),
-                      child: ListView.builder(
-                        padding: EdgeInsets.only(
-                          top: isDesktop ? 6 : 10,
-                          bottom: isDesktop ? 16 : 90,
-                        ),
+                      child: ResponsiveTwoColumnList(
+                        twoColumns: isDesktop,
+                        padding: isDesktop
+                            ? const EdgeInsets.fromLTRB(14, 10, 14, 16)
+                            : const EdgeInsets.only(top: 10, bottom: 90),
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         physics: const AlwaysScrollableScrollPhysics(),
                         itemCount: jobs.length,
-                        itemBuilder: (ctx, i) =>
-                            JobCardMobile(job: jobs[i], ref: ref),
+                        itemBuilder: (ctx, i) => JobCardMobile(
+                          job: jobs[i],
+                          ref: ref,
+                          margin: isDesktop ? EdgeInsets.zero : null,
+                        ),
                       ),
                     ),
                   ),

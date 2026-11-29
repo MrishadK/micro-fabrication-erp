@@ -17,9 +17,15 @@ import 'payment_dialog.dart';
 class JobCardMobile extends StatelessWidget {
   final Map<String, dynamic> job;
   final WidgetRef ref;
+  final EdgeInsetsGeometry? margin;
   final PdfService _pdf = PdfService();
 
-  JobCardMobile({super.key, required this.job, required this.ref});
+  JobCardMobile({
+    super.key,
+    required this.job,
+    required this.ref,
+    this.margin,
+  });
 
   Future<void> _deleteJob(BuildContext context) async {
     final confirm = await showDialog<bool>(
@@ -696,7 +702,7 @@ class JobCardMobile extends StatelessWidget {
         : 0.0;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: margin ?? const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),

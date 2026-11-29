@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:micro/database_helper.dart';
 import '../providers.dart';
+import '../widgets/responsive_two_column_list.dart';
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/pdf_service.dart';
@@ -138,6 +139,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   @override
   Widget build(BuildContext context) {
     final historyAsync = ref.watch(historyJobsProvider);
+    final bool isDesktop = MediaQuery.of(context).size.width >= 900;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -162,12 +164,18 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                       ref.read(dbRefreshTriggerProvider.notifier).state++;
                     },
                     color: _primaryColor,
-                    child: ListView.builder(
+                    child: ResponsiveTwoColumnList(
+                      twoColumns: isDesktop,
+                      stretchRowHeight: true,
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                      padding: isDesktop
+                          ? const EdgeInsets.fromLTRB(14, 10, 14, 16)
+                          : const EdgeInsets.fromLTRB(16, 8, 16, 20),
                       itemCount: processedJobs.length,
-                      itemBuilder: (context, index) =>
-                          _buildJobCard(processedJobs[index]),
+                      itemBuilder: (context, index) => _buildJobCard(
+                        processedJobs[index],
+                        margin: isDesktop ? EdgeInsets.zero : null,
+                      ),
                     ),
                   );
                 },
@@ -183,13 +191,115 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
   Widget _buildHeader() {
     final bool isDesktop = MediaQuery.of(context).size.width >= 900;
-    return Container(
-      padding: EdgeInsets.only(
-        top: isDesktop ? 14 : 50,
-        left: 20,
-        right: 20,
-        bottom: isDesktop ? 14 : 25,
+    final sortButton = Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(12),
       ),
+      child: PopupMenuButton<int>(
+        icon: const Icon(Icons.sort_rounded, color: Colors.white),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        color: Colors.white,
+        elevation: 8,
+        offset: const Offset(0, 40),
+        onSelected: (val) {
+          HapticFeedback.lightImpact();
+          setState(() => _sortOption = val);
+        },
+        itemBuilder: (context) => [
+          _buildSortMenuItem(
+            0,
+            "Delivery: Newest First",
+            Icons.arrow_downward_rounded,
+          ),
+          _buildSortMenuItem(
+            1,
+            "Delivery: Oldest First",
+            Icons.arrow_upward_rounded,
+          ),
+          const PopupMenuDivider(),
+          _buildSortMenuItem(
+            4,
+            "Show DUE Only",
+            Icons.warning_amber_rounded,
+            color: Colors.red[700],
+          ),
+          _buildSortMenuItem(
+            5,
+            "Show PAID Only",
+            Icons.check_circle_outline_rounded,
+            color: Colors.green[700],
+          ),
+          _buildSortMenuItem(
+            6,
+            "Show ESTIMATES",
+            Icons.receipt_long_rounded,
+            color: Colors.orange[700],
+          ),
+          const PopupMenuDivider(),
+          _buildSortMenuItem(
+            2,
+            "Value: High-Low",
+            Icons.monetization_on_outlined,
+          ),
+          _buildSortMenuItem(
+            3,
+            "Value: Low-High",
+            Icons.money_off_outlined,
+          ),
+        ],
+      ),
+    );
+
+    final searchField = TextField(
+      controller: _searchCtrl,
+      style: TextStyle(color: Colors.black87, fontSize: isDesktop ? 13.5 : 14),
+      onChanged: (val) =>
+          setState(() => _localSearchQuery = val.toLowerCase()),
+      decoration: InputDecoration(
+        isDense: isDesktop,
+        hintText: "Search Bill #, Client, Phone...",
+        hintStyle: TextStyle(
+          color: Colors.grey[500],
+          fontSize: isDesktop ? 13 : 14,
+        ),
+        prefixIcon: Icon(
+          Icons.search_rounded,
+          color: _primaryColor,
+          size: isDesktop ? 18 : 24,
+        ),
+        prefixIconConstraints: isDesktop
+            ? const BoxConstraints(minWidth: 38, minHeight: 34)
+            : null,
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: isDesktop ? 14 : 20,
+          vertical: isDesktop ? 8 : 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(isDesktop ? 10 : 30),
+          borderSide: BorderSide.none,
+        ),
+        suffixIcon: _localSearchQuery.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear, size: 18),
+                color: Colors.grey,
+                onPressed: () {
+                  _searchCtrl.clear();
+                  setState(() => _localSearchQuery = "");
+                },
+              )
+            : null,
+      ),
+    );
+
+    return Container(
+      padding: isDesktop
+          ? const EdgeInsets.fromLTRB(16, 10, 16, 10)
+          : const EdgeInsets.only(top: 50, left: 20, right: 20, bottom: 25),
       decoration: BoxDecoration(
         color: _primaryColor,
         borderRadius: BorderRadius.vertical(
@@ -203,117 +313,53 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                "History Archive",
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: PopupMenuButton<int>(
-                  icon: const Icon(Icons.sort_rounded, color: Colors.white),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+      child: isDesktop
+          ? Row(
+              children: [
+                const Text(
+                  "History Archive",
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: 0.4,
                   ),
-                  color: Colors.white,
-                  elevation: 8,
-                  offset: const Offset(0, 40),
-                  onSelected: (val) {
-                    HapticFeedback.lightImpact();
-                    setState(() => _sortOption = val);
-                  },
-                  itemBuilder: (context) => [
-                    _buildSortMenuItem(
-                      0,
-                      "Delivery: Newest First",
-                      Icons.arrow_downward_rounded,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: searchField,
                     ),
-                    _buildSortMenuItem(
-                      1,
-                      "Delivery: Oldest First",
-                      Icons.arrow_upward_rounded,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                sortButton,
+              ],
+            )
+          : Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "History Archive",
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                    const PopupMenuDivider(),
-                    _buildSortMenuItem(
-                      4,
-                      "Show DUE Only",
-                      Icons.warning_amber_rounded,
-                      color: Colors.red[700],
-                    ),
-                    _buildSortMenuItem(
-                      5,
-                      "Show PAID Only",
-                      Icons.check_circle_outline_rounded,
-                      color: Colors.green[700],
-                    ),
-                    _buildSortMenuItem(
-                      6,
-                      "Show ESTIMATES",
-                      Icons.receipt_long_rounded,
-                      color: Colors.orange[700],
-                    ),
-                    const PopupMenuDivider(),
-                    _buildSortMenuItem(
-                      2,
-                      "Value: High-Low",
-                      Icons.monetization_on_outlined,
-                    ),
-                    _buildSortMenuItem(
-                      3,
-                      "Value: Low-High",
-                      Icons.money_off_outlined,
-                    ),
+                    sortButton,
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _searchCtrl,
-            style: const TextStyle(color: Colors.black87),
-            onChanged: (val) =>
-                setState(() => _localSearchQuery = val.toLowerCase()),
-            decoration: InputDecoration(
-              hintText: "Search Bill #, Client, Phone...",
-              hintStyle: TextStyle(color: Colors.grey[500], fontSize: 14),
-              prefixIcon: Icon(Icons.search_rounded, color: _primaryColor),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 14,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(30),
-                borderSide: BorderSide.none,
-              ),
-              suffixIcon: _localSearchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      color: Colors.grey,
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() => _localSearchQuery = "");
-                      },
-                    )
-                  : null,
+                const SizedBox(height: 20),
+                searchField,
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -372,7 +418,10 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     );
   }
 
-  Widget _buildJobCard(Map<String, dynamic> job) {
+  Widget _buildJobCard(
+    Map<String, dynamic> job, {
+    EdgeInsetsGeometry? margin,
+  }) {
     final total = (job['total_cost'] as num?)?.toDouble() ?? 0.0;
     final advance = (job['advance_paid'] as num?)?.toDouble() ?? 0.0;
     final paid = (job['paid_sum'] as num?)?.toDouble() ?? 0.0;
@@ -471,7 +520,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         : "Rem: ${remainingMats.join(', ')}";
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: margin ?? const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -647,11 +696,15 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                             color: Colors.grey[400],
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            dateStr,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[500],
+                          Expanded(
+                            child: Text(
+                              dateStr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey[500],
+                              ),
                             ),
                           ),
                         ],

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../database_helper.dart';
 import '../widgets/payment_dialog.dart';
+import '../widgets/responsive_two_column_list.dart';
 import '../providers.dart';
 
 // --- HELPER DECORATION ---
@@ -103,6 +104,7 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
   @override
   Widget build(BuildContext context) {
     final bool isSearching = _searchCtrl.text.isNotEmpty;
+    final bool isDesktop = MediaQuery.of(context).size.width >= 900;
 
     // LIVE-WIRE CACHE INVALIDATION
     ref.listen(dbRefreshTriggerProvider, (previous, next) {
@@ -140,7 +142,9 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
                   followerAnchor: Alignment.topLeft,
                   offset: const Offset(0, 8),
                   child: SizedBox(
-                    width: MediaQuery.of(context).size.width - 40,
+                    width: isDesktop
+                        ? 400
+                        : MediaQuery.of(context).size.width - 40,
                     child: _buildSuggestionsList(),
                   ),
                 ),
@@ -153,13 +157,177 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
 
   Widget _buildHeader(bool isSearching) {
     final bool isDesktop = MediaQuery.of(context).size.width >= 900;
-    return Container(
-      padding: EdgeInsets.only(
-        top: isDesktop ? 14 : 50,
-        left: 20,
-        right: 20,
-        bottom: isDesktop ? 14 : 25,
+    final subtitleText = isSearching
+        ? "Showing matches for '${_searchCtrl.text}'"
+        : (_insightsSortFilter == 'Orders'
+              ? "Top Clients by Total Orders"
+              : (_insightsSortFilter == 'AZ'
+                    ? "Clients Alphabetical (A-Z)"
+                    : (_insightsSortFilter == 'Date'
+                          ? "Clients by Newest Order"
+                          : "Top Outstanding Dues")));
+
+    final sortButton = PopupMenuButton<String>(
+      icon: const Icon(Icons.sort_rounded, color: Colors.white),
+      tooltip: "Sort Options",
+      onSelected: (val) {
+        setState(() {
+          if (isSearching) {
+            _searchSortFilter = val;
+          } else {
+            _insightsSortFilter = val;
+          }
+        });
+      },
+      itemBuilder: (context) {
+        if (isSearching) {
+          return [
+            PopupMenuItem(
+              value: 'Date',
+              child: Text(
+                "📅 By Date (Newest)",
+                style: TextStyle(
+                  fontWeight: _searchSortFilter == 'Date'
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                  color: _searchSortFilter == 'Date'
+                      ? _primaryColor
+                      : Colors.black87,
+                ),
+              ),
+            ),
+            PopupMenuItem(
+              value: 'Value',
+              child: Text(
+                "💰 By Value (Highest)",
+                style: TextStyle(
+                  fontWeight: _searchSortFilter == 'Value'
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                  color: _searchSortFilter == 'Value'
+                      ? _primaryColor
+                      : Colors.black87,
+                ),
+              ),
+            ),
+          ];
+        } else {
+          return [
+            PopupMenuItem(
+              value: 'Due',
+              child: Text(
+                "⚠️ Highest Due",
+                style: TextStyle(
+                  fontWeight: _insightsSortFilter == 'Due'
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                  color: _insightsSortFilter == 'Due'
+                      ? _primaryColor
+                      : Colors.black87,
+                ),
+              ),
+            ),
+            PopupMenuItem(
+              value: 'Orders',
+              child: Text(
+                "📦 Most Orders",
+                style: TextStyle(
+                  fontWeight: _insightsSortFilter == 'Orders'
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                  color: _insightsSortFilter == 'Orders'
+                      ? _primaryColor
+                      : Colors.black87,
+                ),
+              ),
+            ),
+            PopupMenuItem(
+              value: 'AZ',
+              child: Text(
+                "🔤 Alphabetical (A-Z)",
+                style: TextStyle(
+                  fontWeight: _insightsSortFilter == 'AZ'
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                  color: _insightsSortFilter == 'AZ'
+                      ? _primaryColor
+                      : Colors.black87,
+                ),
+              ),
+            ),
+            PopupMenuItem(
+              value: 'Date',
+              child: Text(
+                "📅 By Date (Newest)",
+                style: TextStyle(
+                  fontWeight: _insightsSortFilter == 'Date'
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                  color: _insightsSortFilter == 'Date'
+                      ? _primaryColor
+                      : Colors.black87,
+                ),
+              ),
+            ),
+          ];
+        }
+      },
+    );
+
+    final searchField = CompositedTransformTarget(
+      link: _layerLink,
+      child: TextField(
+        controller: _searchCtrl,
+        onChanged: _onSearch,
+        onTap: () {
+          if (_suggestions.isNotEmpty && _searchCtrl.text.isNotEmpty) {
+            setState(() => _showSuggestions = true);
+          }
+        },
+        style: TextStyle(color: Colors.black87, fontSize: isDesktop ? 13.5 : 14),
+        decoration: InputDecoration(
+          isDense: isDesktop,
+          hintText: "Search Client Name or Phone...",
+          hintStyle: TextStyle(
+            color: Colors.grey[500],
+            fontSize: isDesktop ? 13 : 14,
+          ),
+          prefixIcon: Icon(
+            Icons.person_search_rounded,
+            color: _primaryColor,
+            size: isDesktop ? 18 : 24,
+          ),
+          prefixIconConstraints: isDesktop
+              ? const BoxConstraints(minWidth: 38, minHeight: 34)
+              : null,
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: isDesktop ? 14 : 20,
+            vertical: isDesktop ? 8 : 14,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(isDesktop ? 10 : 30),
+            borderSide: BorderSide.none,
+          ),
+          suffixIcon: isSearching
+              ? IconButton(
+                  icon: const Icon(Icons.clear, size: 18),
+                  color: Colors.grey,
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    _onSearch("");
+                  },
+                )
+              : null,
+        ),
       ),
+    );
+
+    return Container(
+      padding: isDesktop
+          ? const EdgeInsets.fromLTRB(16, 10, 16, 10)
+          : const EdgeInsets.only(top: 50, left: 20, right: 20, bottom: 25),
       decoration: BoxDecoration(
         color: _primaryColor,
         borderRadius: BorderRadius.vertical(
@@ -173,196 +341,81 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
+      child: isDesktop
+          ? Row(
+              children: [
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       isSearching ? "Search Results" : "Client Insights",
                       style: const TextStyle(
-                        fontSize: 24,
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 5),
                     Text(
-                      isSearching
-                          ? "Showing matches for '${_searchCtrl.text}'"
-                          : (_insightsSortFilter == 'Orders'
-                                ? "Top Clients by Total Orders"
-                                : (_insightsSortFilter == 'AZ'
-                                    ? "Clients Alphabetical (A-Z)"
-                                    : (_insightsSortFilter == 'Date'
-                                        ? "Clients by Newest Order"
-                                        : "Top Outstanding Dues"))),
+                      subtitleText,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 11.5,
                         color: Colors.white.withOpacity(0.8),
                       ),
                     ),
                   ],
                 ),
-              ),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.sort_rounded, color: Colors.white),
-                tooltip: "Sort Options",
-                onSelected: (val) {
-                  setState(() {
-                    if (isSearching) {
-                      _searchSortFilter = val;
-                    } else {
-                      _insightsSortFilter = val;
-                    }
-                  });
-                },
-                itemBuilder: (context) {
-                  if (isSearching) {
-                    return [
-                      PopupMenuItem(
-                        value: 'Date',
-                        child: Text(
-                          "📅 By Date (Newest)",
-                          style: TextStyle(
-                            fontWeight: _searchSortFilter == 'Date'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: _searchSortFilter == 'Date'
-                                ? _primaryColor
-                                : Colors.black87,
-                          ),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'Value',
-                        child: Text(
-                          "💰 By Value (Highest)",
-                          style: TextStyle(
-                            fontWeight: _searchSortFilter == 'Value'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: _searchSortFilter == 'Value'
-                                ? _primaryColor
-                                : Colors.black87,
-                          ),
-                        ),
-                      ),
-                    ];
-                  } else {
-                    return [
-                      PopupMenuItem(
-                        value: 'Due',
-                        child: Text(
-                          "⚠️ Highest Due",
-                          style: TextStyle(
-                            fontWeight: _insightsSortFilter == 'Due'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: _insightsSortFilter == 'Due'
-                                ? _primaryColor
-                                : Colors.black87,
-                          ),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'Orders',
-                        child: Text(
-                          "📦 Most Orders",
-                          style: TextStyle(
-                            fontWeight: _insightsSortFilter == 'Orders'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: _insightsSortFilter == 'Orders'
-                                ? _primaryColor
-                                : Colors.black87,
-                          ),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'AZ',
-                        child: Text(
-                          "🔤 Alphabetical (A-Z)",
-                          style: TextStyle(
-                            fontWeight: _insightsSortFilter == 'AZ'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: _insightsSortFilter == 'AZ'
-                                ? _primaryColor
-                                : Colors.black87,
-                          ),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'Date',
-                        child: Text(
-                          "📅 By Date (Newest)",
-                          style: TextStyle(
-                            fontWeight: _insightsSortFilter == 'Date'
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: _insightsSortFilter == 'Date'
-                                ? _primaryColor
-                                : Colors.black87,
-                          ),
-                        ),
-                      ),
-                    ];
-                  }
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          CompositedTransformTarget(
-            link: _layerLink,
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: _onSearch,
-              onTap: () {
-                if (_suggestions.isNotEmpty && _searchCtrl.text.isNotEmpty) {
-                  setState(() => _showSuggestions = true);
-                }
-              },
-              style: const TextStyle(color: Colors.black87),
-              decoration: InputDecoration(
-                hintText: "Search Client Name or Phone...",
-                hintStyle: TextStyle(color: Colors.grey[500], fontSize: 14),
-                prefixIcon: Icon(
-                  Icons.person_search_rounded,
-                  color: _primaryColor,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: searchField,
+                    ),
+                  ),
                 ),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 14,
+                const SizedBox(width: 6),
+                sortButton,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isSearching ? "Search Results" : "Client Insights",
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            subtitleText,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.white.withOpacity(0.8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    sortButton,
+                  ],
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide.none,
-                ),
-                suffixIcon: isSearching
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        color: Colors.grey,
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          _onSearch("");
-                        },
-                      )
-                    : null,
-              ),
+                const SizedBox(height: 20),
+                searchField,
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -551,10 +604,15 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
           });
         }
 
+        final bool isDesktop = MediaQuery.of(context).size.width >= 900;
         return RefreshIndicator(
           onRefresh: () async => ref.refresh(activeJobsProvider),
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          child: ResponsiveTwoColumnList(
+            twoColumns: isDesktop,
+            stretchRowHeight: true,
+            padding: isDesktop
+                ? const EdgeInsets.fromLTRB(14, 10, 14, 16)
+                : const EdgeInsets.fromLTRB(16, 10, 16, 20),
             itemCount: debtors.length,
             itemBuilder: (ctx, index) {
               final client = debtors[index];
@@ -637,7 +695,9 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
               }
 
               return Container(
-                margin: const EdgeInsets.only(bottom: 12),
+                margin: isDesktop
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.only(bottom: 12),
                 decoration: _cardDecoration(),
                 clipBehavior: Clip.antiAlias,
                 child: Material(
@@ -678,6 +738,8 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
                               children: [
                                 Text(
                                   client['client_name'] ?? "Unknown",
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 16,
@@ -752,12 +814,16 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
                                             ),
                                           ),
                                           const SizedBox(width: 8),
-                                          Text(
-                                            "$billText • ${DateFormat('dd MMM yy').format(date)}",
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: Colors.grey[600],
-                                              fontWeight: FontWeight.w600,
+                                          Expanded(
+                                            child: Text(
+                                              "$billText • ${DateFormat('dd MMM yy').format(date)}",
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.grey[600],
+                                                fontWeight: FontWeight.w600,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -925,11 +991,24 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
                 onRefresh: () async {
                   ref.invalidate(clientHistoryProvider(_query));
                 },
-                child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-                  itemCount: sortedJobs.length,
-                  itemBuilder: (ctx, i) =>
-                      _DetailedJobCard(job: sortedJobs[i], query: _query),
+                child: Builder(
+                  builder: (context) {
+                    final bool isDesktop =
+                        MediaQuery.of(context).size.width >= 900;
+                    return ResponsiveTwoColumnList(
+                      twoColumns: isDesktop,
+                      stretchRowHeight: false,
+                      padding: isDesktop
+                          ? const EdgeInsets.fromLTRB(14, 10, 14, 16)
+                          : const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                      itemCount: sortedJobs.length,
+                      itemBuilder: (ctx, i) => _DetailedJobCard(
+                        job: sortedJobs[i],
+                        query: _query,
+                        margin: isDesktop ? EdgeInsets.zero : null,
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -968,8 +1047,13 @@ class _ClientHistoryViewState extends ConsumerState<ClientHistoryView> {
 class _DetailedJobCard extends ConsumerStatefulWidget {
   final Map<String, dynamic> job;
   final String query;
+  final EdgeInsetsGeometry? margin;
 
-  const _DetailedJobCard({required this.job, required this.query});
+  const _DetailedJobCard({
+    required this.job,
+    required this.query,
+    this.margin,
+  });
 
   @override
   ConsumerState<_DetailedJobCard> createState() => _DetailedJobCardState();
@@ -1144,7 +1228,7 @@ class _DetailedJobCardState extends ConsumerState<_DetailedJobCard> {
         : "Rem: ${remainingMats.join(', ')}";
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: widget.margin ?? const EdgeInsets.only(bottom: 12),
       decoration: _cardDecoration(),
       clipBehavior: Clip.antiAlias,
       child: Column(
