@@ -863,6 +863,7 @@ class JobCardMobile extends StatelessWidget {
 
                               const SizedBox(height: 12),
                               Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Expanded(
                                     child: _buildStatBlock(
@@ -1453,7 +1454,7 @@ class JobCardMobile extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   color: Colors.black87,
                 ),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ],

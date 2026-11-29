@@ -270,7 +270,8 @@ class _EditJobDialogState extends State<EditJobDialog> {
         }
 
         final productName = _outputItems[productIndex]['name']?.toString();
-        final displayProduct = (productName != null && productName.trim().isNotEmpty)
+        final displayProduct =
+            (productName != null && productName.trim().isNotEmpty)
             ? productName.trim()
             : "Product #${productIndex + 1}";
 
@@ -279,7 +280,10 @@ class _EditJobDialogState extends State<EditJobDialog> {
             return Dialog(
               backgroundColor: Colors.transparent,
               elevation: 0,
-              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 24,
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: Container(
@@ -301,7 +305,10 @@ class _EditJobDialogState extends State<EditJobDialog> {
                       // Modern Header
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
                         color: primaryColor,
                         child: Row(
                           children: [
@@ -346,7 +353,11 @@ class _EditJobDialogState extends State<EditJobDialog> {
                             ),
                             IconButton(
                               onPressed: () => Navigator.pop(context),
-                              icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white70,
+                                size: 20,
+                              ),
                               tooltip: "Close",
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
@@ -360,35 +371,59 @@ class _EditJobDialogState extends State<EditJobDialog> {
                         child: validMaterials.isEmpty
                             ? const Padding(
                                 padding: EdgeInsets.all(32),
-                                child: Text("No input materials available.", style: TextStyle(color: Colors.grey)),
+                                child: Text(
+                                  "No input materials available.",
+                                  style: TextStyle(color: Colors.grey),
+                                ),
                               )
                             : ListView.separated(
                                 shrinkWrap: true,
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
                                 itemCount: validMaterials.length,
-                                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 8),
                                 itemBuilder: (ctx, i) {
                                   final mat = validMaterials[i];
                                   final String matId = mat['id'];
                                   final int totalQty = mat['qty'] as int;
 
                                   int otherUsed = 0;
-                                  for (int p = 0; p < _outputItems.length; p++) {
+                                  for (
+                                    int p = 0;
+                                    p < _outputItems.length;
+                                    p++
+                                  ) {
                                     if (p == productIndex) continue;
-                                    for (var link in (_outputItems[p]['linked_materials'] ?? [])) {
+                                    for (var link
+                                        in (_outputItems[p]['linked_materials'] ??
+                                            [])) {
                                       if (link['id'] == matId) {
-                                        otherUsed += (link['used_qty'] as int? ?? 0);
+                                        otherUsed +=
+                                            (link['used_qty'] as int? ?? 0);
                                       }
                                     }
                                   }
                                   final int maxAvailable = totalQty - otherUsed;
 
-                                  int linkIndex = tempLinks.indexWhere((l) => l['id'] == matId);
+                                  int linkIndex = tempLinks.indexWhere(
+                                    (l) => l['id'] == matId,
+                                  );
                                   bool isSelected = linkIndex != -1;
-                                  int currentUsed = isSelected ? (tempLinks[linkIndex]['used_qty'] as int? ?? 1) : 0;
+                                  int currentUsed = isSelected
+                                      ? (tempLinks[linkIndex]['used_qty']
+                                                as int? ??
+                                            1)
+                                      : 0;
 
-                                  Color cardBg = isSelected ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC);
-                                  Color cardBorder = isSelected ? const Color(0xFF3B82F6) : const Color(0xFFE2E8F0);
+                                  Color cardBg = isSelected
+                                      ? const Color(0xFFEFF6FF)
+                                      : const Color(0xFFF8FAFC);
+                                  Color cardBorder = isSelected
+                                      ? const Color(0xFF3B82F6)
+                                      : const Color(0xFFE2E8F0);
 
                                   return AnimatedContainer(
                                     duration: const Duration(milliseconds: 180),
@@ -396,23 +431,39 @@ class _EditJobDialogState extends State<EditJobDialog> {
                                     decoration: BoxDecoration(
                                       color: cardBg,
                                       borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: cardBorder, width: isSelected ? 1.5 : 1.0),
+                                      border: Border.all(
+                                        color: cardBorder,
+                                        width: isSelected ? 1.5 : 1.0,
+                                      ),
                                     ),
                                     child: Row(
                                       children: [
                                         Checkbox(
                                           value: isSelected,
                                           activeColor: primaryColor,
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                                          onChanged: (maxAvailable <= 0 && !isSelected)
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                          onChanged:
+                                              (maxAvailable <= 0 && !isSelected)
                                               ? null
                                               : (val) {
                                                   setStateDialog(() {
                                                     if (val == true) {
-                                                      tempLinks.add({'id': matId, 'used_qty': 1});
-                                                      textCtrls[matId] = TextEditingController(text: "1");
+                                                      tempLinks.add({
+                                                        'id': matId,
+                                                        'used_qty': 1,
+                                                      });
+                                                      textCtrls[matId] =
+                                                          TextEditingController(
+                                                            text: "1",
+                                                          );
                                                     } else {
-                                                      tempLinks.removeWhere((l) => l['id'] == matId);
+                                                      tempLinks.removeWhere(
+                                                        (l) => l['id'] == matId,
+                                                      );
                                                       textCtrls.remove(matId);
                                                     }
                                                   });
@@ -423,42 +474,66 @@ class _EditJobDialogState extends State<EditJobDialog> {
                                         // Material Details
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 mat['name'],
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.w700,
                                                   fontSize: 13.5,
-                                                  color: isSelected ? const Color(0xFF1E293B) : const Color(0xFF334155),
+                                                  color: isSelected
+                                                      ? const Color(0xFF1E293B)
+                                                      : const Color(0xFF334155),
                                                 ),
                                               ),
                                               const SizedBox(height: 3),
                                               Row(
                                                 children: [
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 2,
+                                                        ),
                                                     decoration: BoxDecoration(
                                                       color: maxAvailable > 0
-                                                          ? const Color(0xFFDCFCE7)
-                                                          : const Color(0xFFFEE2E2),
-                                                      borderRadius: BorderRadius.circular(4),
+                                                          ? const Color(
+                                                              0xFFDCFCE7,
+                                                            )
+                                                          : const Color(
+                                                              0xFFFEE2E2,
+                                                            ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            4,
+                                                          ),
                                                     ),
                                                     child: Text(
-                                                      maxAvailable > 0 ? "Avail: $maxAvailable" : "Depleted",
+                                                      maxAvailable > 0
+                                                          ? "Avail: $maxAvailable"
+                                                          : "Depleted",
                                                       style: TextStyle(
                                                         fontSize: 10,
-                                                        fontWeight: FontWeight.bold,
+                                                        fontWeight:
+                                                            FontWeight.bold,
                                                         color: maxAvailable > 0
-                                                            ? const Color(0xFF166534)
-                                                            : const Color(0xFF991B1B),
+                                                            ? const Color(
+                                                                0xFF166534,
+                                                              )
+                                                            : const Color(
+                                                                0xFF991B1B,
+                                                              ),
                                                       ),
                                                     ),
                                                   ),
                                                   const SizedBox(width: 6),
                                                   Text(
                                                     "Total: $totalQty",
-                                                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color: Color(0xFF64748B),
+                                                    ),
                                                   ),
                                                 ],
                                               ),
@@ -471,8 +546,11 @@ class _EditJobDialogState extends State<EditJobDialog> {
                                           Container(
                                             decoration: BoxDecoration(
                                               color: Colors.white,
-                                              borderRadius: BorderRadius.circular(8),
-                                              border: Border.all(color: const Color(0xFFCBD5E1)),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: const Color(0xFFCBD5E1),
+                                              ),
                                             ),
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
@@ -480,65 +558,116 @@ class _EditJobDialogState extends State<EditJobDialog> {
                                                 InkWell(
                                                   onTap: () {
                                                     if (currentUsed > 1) {
-                                                      int nextVal = currentUsed - 1;
-                                                      textCtrls[matId]?.text = nextVal.toString();
+                                                      int nextVal =
+                                                          currentUsed - 1;
+                                                      textCtrls[matId]?.text =
+                                                          nextVal.toString();
                                                       setStateDialog(() {
-                                                        tempLinks[linkIndex]['used_qty'] = nextVal;
+                                                        tempLinks[linkIndex]['used_qty'] =
+                                                            nextVal;
                                                       });
                                                     }
                                                   },
-                                                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(7)),
+                                                  borderRadius:
+                                                      const BorderRadius.horizontal(
+                                                        left: Radius.circular(
+                                                          7,
+                                                        ),
+                                                      ),
                                                   child: const Padding(
-                                                    padding: EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                                                    child: Icon(Icons.remove_rounded, size: 14, color: Color(0xFF475569)),
+                                                    padding:
+                                                        EdgeInsets.symmetric(
+                                                          horizontal: 7,
+                                                          vertical: 5,
+                                                        ),
+                                                    child: Icon(
+                                                      Icons.remove_rounded,
+                                                      size: 14,
+                                                      color: Color(0xFF475569),
+                                                    ),
                                                   ),
                                                 ),
                                                 SizedBox(
                                                   width: 44,
                                                   height: 28,
                                                   child: TextField(
-                                                    controller: textCtrls[matId],
-                                                    keyboardType: TextInputType.number,
+                                                    controller:
+                                                        textCtrls[matId],
+                                                    keyboardType:
+                                                        TextInputType.number,
                                                     textAlign: TextAlign.center,
                                                     style: const TextStyle(
                                                       fontSize: 12.5,
-                                                      fontWeight: FontWeight.bold,
+                                                      fontWeight:
+                                                          FontWeight.bold,
                                                       color: Color(0xFF0F172A),
                                                     ),
-                                                    decoration: const InputDecoration(
-                                                      isDense: true,
-                                                      contentPadding: EdgeInsets.zero,
-                                                      border: InputBorder.none,
-                                                    ),
+                                                    decoration:
+                                                        const InputDecoration(
+                                                          isDense: true,
+                                                          contentPadding:
+                                                              EdgeInsets.zero,
+                                                          border:
+                                                              InputBorder.none,
+                                                        ),
                                                     onChanged: (val) {
-                                                      int parsed = int.tryParse(val) ?? 0;
-                                                      if (parsed > maxAvailable) {
+                                                      int parsed =
+                                                          int.tryParse(val) ??
+                                                          0;
+                                                      if (parsed >
+                                                          maxAvailable) {
                                                         parsed = maxAvailable;
-                                                        textCtrls[matId]!.text = parsed.toString();
-                                                        textCtrls[matId]!.selection = TextSelection.fromPosition(
-                                                          TextPosition(offset: textCtrls[matId]!.text.length),
-                                                        );
+                                                        textCtrls[matId]!.text =
+                                                            parsed.toString();
+                                                        textCtrls[matId]!
+                                                                .selection =
+                                                            TextSelection.fromPosition(
+                                                              TextPosition(
+                                                                offset:
+                                                                    textCtrls[matId]!
+                                                                        .text
+                                                                        .length,
+                                                              ),
+                                                            );
                                                       }
                                                       setStateDialog(() {
-                                                        tempLinks[linkIndex]['used_qty'] = parsed;
+                                                        tempLinks[linkIndex]['used_qty'] =
+                                                            parsed;
                                                       });
                                                     },
                                                   ),
                                                 ),
                                                 InkWell(
                                                   onTap: () {
-                                                    if (currentUsed < maxAvailable) {
-                                                      int nextVal = currentUsed + 1;
-                                                      textCtrls[matId]?.text = nextVal.toString();
+                                                    if (currentUsed <
+                                                        maxAvailable) {
+                                                      int nextVal =
+                                                          currentUsed + 1;
+                                                      textCtrls[matId]?.text =
+                                                          nextVal.toString();
                                                       setStateDialog(() {
-                                                        tempLinks[linkIndex]['used_qty'] = nextVal;
+                                                        tempLinks[linkIndex]['used_qty'] =
+                                                            nextVal;
                                                       });
                                                     }
                                                   },
-                                                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(7)),
+                                                  borderRadius:
+                                                      const BorderRadius.horizontal(
+                                                        right: Radius.circular(
+                                                          7,
+                                                        ),
+                                                      ),
                                                   child: const Padding(
-                                                    padding: EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                                                    child: Icon(Icons.add_rounded, size: 14, color: Color(0xFF475569)),
+                                                    padding:
+                                                        EdgeInsets.symmetric(
+                                                          horizontal: 7,
+                                                          vertical: 5,
+                                                        ),
+                                                    child: Icon(
+                                                      Icons.add_rounded,
+                                                      size: 14,
+                                                      color: Color(0xFF475569),
+                                                    ),
                                                   ),
                                                 ),
                                               ],
@@ -553,17 +682,26 @@ class _EditJobDialogState extends State<EditJobDialog> {
 
                       // Sticky Action Footer
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
                         decoration: const BoxDecoration(
                           color: Color(0xFFF8FAFC),
-                          border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                          border: Border(
+                            top: BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
                               "${tempLinks.length} material(s) linked",
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B),
+                              ),
                             ),
                             Row(
                               children: [
@@ -571,9 +709,16 @@ class _EditJobDialogState extends State<EditJobDialog> {
                                   onPressed: () => Navigator.pop(context),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: const Color(0xFF475569),
-                                    side: const BorderSide(color: Color(0xFFCBD5E1)),
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    side: const BorderSide(
+                                      color: Color(0xFFCBD5E1),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 9,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
                                   ),
                                   child: const Text("Cancel"),
                                 ),
@@ -581,17 +726,26 @@ class _EditJobDialogState extends State<EditJobDialog> {
                                 ElevatedButton.icon(
                                   onPressed: () {
                                     setState(() {
-                                      _outputItems[productIndex]['linked_materials'] = tempLinks;
+                                      _outputItems[productIndex]['linked_materials'] =
+                                          tempLinks;
                                     });
                                     Navigator.pop(context);
                                   },
-                                  icon: const Icon(Icons.check_rounded, size: 16),
+                                  icon: const Icon(
+                                    Icons.check_rounded,
+                                    size: 16,
+                                  ),
                                   label: const Text("Save Links"),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: primaryColor,
                                     foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 9,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
                                     elevation: 0,
                                   ),
                                 ),
@@ -652,7 +806,8 @@ class _EditJobDialogState extends State<EditJobDialog> {
                       color: Colors.white,
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(24),
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         child: Form(
                           key: _formKey,
                           child: Column(
@@ -792,17 +947,24 @@ class _EditJobDialogState extends State<EditJobDialog> {
                         fontWeight: FontWeight.w500,
                         color: Colors.black87,
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 );
               },
               fieldViewBuilder: (ctx, ctrl, focus, submit) {
-                if (!focus.hasFocus && ctrl.text != (_inputItems[index]['name'] ?? '')) {
+                if (!focus.hasFocus &&
+                    ctrl.text != (_inputItems[index]['name'] ?? '')) {
                   ctrl.text = _inputItems[index]['name'] ?? '';
                 }
                 return TextFormField(
                   controller: ctrl,
                   focusNode: focus,
+                  minLines: 1,
+                  maxLines: 2,
+                  keyboardType: TextInputType.text,
+                  textInputAction: TextInputAction.next,
                   decoration: _itemInputDec("Material Name", Colors.orange),
                   onChanged: (v) => _inputItems[index]['name'] = v,
                 );
@@ -908,17 +1070,24 @@ class _EditJobDialogState extends State<EditJobDialog> {
                             fontWeight: FontWeight.w500,
                             color: Colors.black87,
                           ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     );
                   },
                   fieldViewBuilder: (ctx, ctrl, focus, submit) {
-                    if (!focus.hasFocus && ctrl.text != (_outputItems[index]['name'] ?? '')) {
+                    if (!focus.hasFocus &&
+                        ctrl.text != (_outputItems[index]['name'] ?? '')) {
                       ctrl.text = _outputItems[index]['name'] ?? '';
                     }
                     return TextFormField(
                       controller: ctrl,
                       focusNode: focus,
+                      minLines: 1,
+                      maxLines: 2,
+                      keyboardType: TextInputType.text,
+                      textInputAction: TextInputAction.next,
                       decoration: _itemInputDec("Product Name", Colors.blue),
                       onChanged: (v) => _outputItems[index]['name'] = v,
                     );
@@ -1201,7 +1370,10 @@ class _EditJobDialogState extends State<EditJobDialog> {
               child: TextFormField(
                 controller: _advanceCtrl,
                 keyboardType: TextInputType.number,
-                decoration: _inputDec("Advance Paid (₹)", Icons.payments_rounded),
+                decoration: _inputDec(
+                  "Advance Paid (₹)",
+                  Icons.payments_rounded,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -1209,7 +1381,10 @@ class _EditJobDialogState extends State<EditJobDialog> {
               child: TextFormField(
                 controller: _scrapCtrl,
                 keyboardType: TextInputType.number,
-                decoration: _inputDec("Scrap Deducted (₹)", Icons.recycling_rounded),
+                decoration: _inputDec(
+                  "Scrap Deducted (₹)",
+                  Icons.recycling_rounded,
+                ),
               ),
             ),
           ],
@@ -1237,15 +1412,24 @@ class _EditJobDialogState extends State<EditJobDialog> {
               children: _paymentHistory.map((p) {
                 return ListTile(
                   dense: true,
-                  leading: const Icon(Icons.check_circle, color: Colors.green, size: 18),
+                  leading: const Icon(
+                    Icons.check_circle,
+                    color: Colors.green,
+                    size: 18,
+                  ),
                   title: Text(
                     "₹${p['amount']}",
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                   subtitle: Text(
-                    p['payment_date'] != null 
-                      ? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(p['payment_date']))
-                      : 'Unknown Date',
+                    p['payment_date'] != null
+                        ? DateFormat(
+                            'dd MMM yyyy, hh:mm a',
+                          ).format(DateTime.parse(p['payment_date']))
+                        : 'Unknown Date',
                     style: TextStyle(fontSize: 12, color: Colors.green[800]),
                   ),
                 );
@@ -1257,7 +1441,11 @@ class _EditJobDialogState extends State<EditJobDialog> {
           Center(
             child: Text(
               "No additional payments recorded yet.",
-              style: TextStyle(color: Colors.grey[500], fontStyle: FontStyle.italic, fontSize: 12),
+              style: TextStyle(
+                color: Colors.grey[500],
+                fontStyle: FontStyle.italic,
+                fontSize: 12,
+              ),
             ),
           ),
         ],

@@ -257,7 +257,7 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
                                       fontSize: 12,
                                       color: Color(0xFFCBD5E1),
                                     ),
-                                    maxLines: 1,
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
@@ -1019,7 +1019,7 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
         return ScrollableAutocompleteOptions<String>(
           options: options,
           onSelected: onSelected,
-          preferredWidth: isWideScreen ? 280 : null,
+          preferredWidth: isWideScreen ? 340 : null,
           maxHeight: 190,
           itemBuilder: (ctx, option) => Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1030,6 +1030,8 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
                 fontWeight: FontWeight.w500,
                 color: Color(0xFF1E293B),
               ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         );
@@ -1038,11 +1040,15 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
         if (!focus.hasFocus && ctrl.text != (_materials[index]['name'] ?? '')) {
           ctrl.text = _materials[index]['name'] ?? '';
         }
-        return SizedBox(
-          height: 42,
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 42),
           child: TextFormField(
             controller: ctrl,
             focusNode: focus,
+            minLines: 1,
+            maxLines: 2,
+            keyboardType: TextInputType.text,
+            textInputAction: TextInputAction.next,
             style: const TextStyle(fontSize: 13),
             textCapitalization: TextCapitalization.words,
             decoration: _miniFieldDec("e.g. Iron Pipe 2\""),
@@ -1138,7 +1144,7 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
       key: ValueKey("mat_row_${_materials[index]['id']}"),
       padding: const EdgeInsets.only(bottom: 8.0),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(flex: 5, child: _buildMaterialNameAutocomplete(index, true)),
           const SizedBox(width: 6),
@@ -1264,7 +1270,7 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
         return ScrollableAutocompleteOptions<String>(
           options: options,
           onSelected: onSelected,
-          preferredWidth: isWideScreen ? 280 : null,
+          preferredWidth: isWideScreen ? 340 : null,
           maxHeight: 190,
           itemBuilder: (ctx, option) {
             final rate = _historicalRates[option];
@@ -1281,16 +1287,20 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
                         fontWeight: FontWeight.w500,
                         color: Color(0xFF1E293B),
                       ),
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (rate != null && rate > 0)
-                    Text(
-                      "₹${rate.toStringAsFixed(0)}",
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1D4ED8),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Text(
+                        "₹${rate.toStringAsFixed(0)}",
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1D4ED8),
+                        ),
                       ),
                     ),
                 ],
@@ -1303,11 +1313,15 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
         if (!focus.hasFocus && ctrl.text != (_products[index]['name'] ?? '')) {
           ctrl.text = _products[index]['name'] ?? '';
         }
-        return SizedBox(
-          height: 42,
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 42),
           child: TextFormField(
             controller: ctrl,
             focusNode: focus,
+            minLines: 1,
+            maxLines: 2,
+            keyboardType: TextInputType.text,
+            textInputAction: TextInputAction.next,
             style: const TextStyle(fontSize: 13),
             textCapitalization: TextCapitalization.words,
             decoration: _miniFieldDec("e.g. Window Grill"),
@@ -1478,7 +1492,7 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
       child: Column(
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(flex: 5, child: _buildProductNameAutocomplete(index, true)),
               const SizedBox(width: 6),
