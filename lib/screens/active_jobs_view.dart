@@ -196,24 +196,129 @@ class _ActiveJobsViewState extends ConsumerState<ActiveJobsView> {
     'Done': Colors.green,
   };
 
+  Widget _buildSearchField({required bool compact}) {
+    return TextField(
+      controller: _searchCtrl,
+      onChanged: (val) => setState(() => _searchQuery = val.toLowerCase()),
+      style: TextStyle(color: Colors.black87, fontSize: compact ? 13.5 : 14),
+      decoration: InputDecoration(
+        isDense: compact,
+        hintText: "Search #bill, name, item...",
+        hintStyle: TextStyle(color: Colors.grey[500], fontSize: compact ? 13 : 14),
+        prefixIcon: Icon(
+          Icons.search_rounded,
+          color: Colors.grey,
+          size: compact ? 18 : 24,
+        ),
+        prefixIconConstraints: compact
+            ? const BoxConstraints(minWidth: 36, minHeight: 34)
+            : null,
+        suffixIcon: _searchQuery.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear, size: 18, color: Colors.grey),
+                onPressed: () {
+                  _searchCtrl.clear();
+                  setState(() => _searchQuery = "");
+                  FocusScope.of(context).unfocus();
+                },
+              )
+            : null,
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: compact ? 14 : 20,
+          vertical: compact ? 8 : 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(compact ? 10 : 30),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeaderActions({required bool compact}) {
+    final constraints = compact
+        ? const BoxConstraints(minWidth: 34, minHeight: 34)
+        : null;
+    final padding = compact ? const EdgeInsets.all(6) : null;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // --- AI BUTTON ---
+        _isAiChecking
+            ? const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12.0),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    color: Colors.purpleAccent,
+                    strokeWidth: 2,
+                  ),
+                ),
+              )
+            : IconButton(
+                icon: Icon(
+                  Icons.auto_awesome,
+                  color: Colors.purpleAccent,
+                  size: compact ? 20 : 24,
+                ),
+                constraints: constraints,
+                padding: padding,
+                tooltip: "Run AI Audit",
+                onPressed: _checkAi,
+              ),
+        // --- SORTING BUTTON ---
+        PopupMenuButton<int>(
+          icon: Icon(
+            Icons.sort_rounded,
+            color: Colors.white,
+            size: compact ? 20 : 24,
+          ),
+          padding: compact ? const EdgeInsets.all(6) : const EdgeInsets.all(8),
+          tooltip: "Sort Jobs",
+          onSelected: (int value) {
+            setState(() => _sortOption = value);
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 0, child: Text("📅 Newest First")),
+            PopupMenuItem(value: 1, child: Text("📅 Oldest First")),
+            PopupMenuItem(value: 2, child: Text("🔤 Client Name (A-Z)")),
+          ],
+        ),
+        // --- SHOW/HIDE DONE ICON ---
+        IconButton(
+          icon: Icon(
+            _showDone ? Icons.visibility : Icons.visibility_off,
+            color: _showDone ? Colors.greenAccent : Colors.white70,
+            size: compact ? 20 : 24,
+          ),
+          constraints: constraints,
+          padding: padding,
+          onPressed: () => setState(() => _showDone = !_showDone),
+          tooltip: "Toggle Completed Jobs",
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final jobsAsync = ref.watch(activeJobsProvider);
+    final bool isDesktop = MediaQuery.of(context).size.width >= 900;
 
     return Column(
       children: [
         // --- APP BAR AREA ---
         Container(
-          padding: const EdgeInsets.only(
-            top: 50,
-            left: 20,
-            right: 20,
-            bottom: 20,
-          ),
+          padding: isDesktop
+              ? const EdgeInsets.fromLTRB(16, 10, 16, 10)
+              : const EdgeInsets.only(top: 50, left: 20, right: 20, bottom: 20),
           decoration: BoxDecoration(
             color: const Color(0xFF1A237E),
-            borderRadius: const BorderRadius.vertical(
-              bottom: Radius.circular(25),
+            borderRadius: BorderRadius.vertical(
+              bottom: Radius.circular(isDesktop ? 14 : 25),
             ),
             boxShadow: [
               BoxShadow(
@@ -226,123 +331,44 @@ class _ActiveJobsViewState extends ConsumerState<ActiveJobsView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    "Dashboard",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
+              if (isDesktop)
+                Row(
+                  children: [
+                    const Text(
+                      "Dashboard",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.4,
+                      ),
                     ),
-                  ),
-                  Row(
-                    children: [
-                      // --- AI BUTTON ---
-                      _isAiChecking
-                          ? const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 16.0),
-                              child: SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  color: Colors.purpleAccent,
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                            )
-                          : IconButton(
-                              icon: const Icon(
-                                Icons.auto_awesome,
-                                color: Colors.purpleAccent,
-                              ),
-                              tooltip: "Run AI Audit",
-                              onPressed: _checkAi,
-                            ),
-                      // --- SORTING BUTTON ---
-                      PopupMenuButton<int>(
-                        icon: const Icon(
-                          Icons.sort_rounded,
-                          color: Colors.white,
-                        ),
-                        tooltip: "Sort Jobs",
-                        onSelected: (int value) {
-                          setState(() => _sortOption = value);
-                        },
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(
-                            value: 0,
-                            child: Text("📅 Newest First"),
-                          ),
-                          PopupMenuItem(
-                            value: 1,
-                            child: Text("📅 Oldest First"),
-                          ),
-                          PopupMenuItem(
-                            value: 2,
-                            child: Text("🔤 Client Name (A-Z)"),
-                          ),
-                        ],
+                    const SizedBox(width: 16),
+                    Expanded(child: _buildSearchField(compact: true)),
+                    const SizedBox(width: 8),
+                    _buildHeaderActions(compact: true),
+                  ],
+                )
+              else ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Dashboard",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
                       ),
-                      // --- SHOW/HIDE DONE ICON ---
-                      IconButton(
-                        icon: Icon(
-                          _showDone ? Icons.visibility : Icons.visibility_off,
-                          color: _showDone
-                              ? Colors.greenAccent
-                              : Colors.white70,
-                        ),
-                        onPressed: () => setState(() => _showDone = !_showDone),
-                        tooltip: "Toggle Completed Jobs",
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 15),
-
-              // --- SEARCH BAR ---
-              TextField(
-                controller: _searchCtrl,
-                onChanged: (val) =>
-                    setState(() => _searchQuery = val.toLowerCase()),
-                style: const TextStyle(color: Colors.black87),
-                decoration: InputDecoration(
-                  hintText:
-                      "Search #bill, name, item...", // 🔥 Updated Hint                  hintStyle: TextStyle(color: Colors.grey[500], fontSize: 14),
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    color: Colors.grey,
-                  ),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(
-                            Icons.clear,
-                            size: 18,
-                            color: Colors.grey,
-                          ),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() => _searchQuery = "");
-                            FocusScope.of(context).unfocus();
-                          },
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(30),
-                    borderSide: BorderSide.none,
-                  ),
+                    ),
+                    _buildHeaderActions(compact: false),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 15),
+                const SizedBox(height: 15),
+                _buildSearchField(compact: false),
+              ],
+              SizedBox(height: isDesktop ? 8 : 15),
 
               // --- STATUS FILTER CHIPS ---
               SingleChildScrollView(
@@ -490,9 +516,9 @@ class _ActiveJobsViewState extends ConsumerState<ActiveJobsView> {
                   // 🔥 PREMIUM DYNAMIC TOTAL HEADER 🔥
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                      horizontal: 20,
+                    padding: EdgeInsets.symmetric(
+                      vertical: isDesktop ? 6 : 10,
+                      horizontal: isDesktop ? 16 : 20,
                     ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF0F4F8),
@@ -542,7 +568,10 @@ class _ActiveJobsViewState extends ConsumerState<ActiveJobsView> {
                     child: RefreshIndicator(
                       onRefresh: () async => ref.refresh(activeJobsProvider),
                       child: ListView.builder(
-                        padding: const EdgeInsets.only(top: 10, bottom: 90),
+                        padding: EdgeInsets.only(
+                          top: isDesktop ? 6 : 10,
+                          bottom: isDesktop ? 16 : 90,
+                        ),
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         physics: const AlwaysScrollableScrollPhysics(),

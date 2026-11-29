@@ -182,11 +182,19 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   }
 
   Widget _buildHeader() {
+    final bool isDesktop = MediaQuery.of(context).size.width >= 900;
     return Container(
-      padding: const EdgeInsets.only(top: 50, left: 20, right: 20, bottom: 25),
+      padding: EdgeInsets.only(
+        top: isDesktop ? 14 : 50,
+        left: 20,
+        right: 20,
+        bottom: isDesktop ? 14 : 25,
+      ),
       decoration: BoxDecoration(
         color: _primaryColor,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(isDesktop ? 14 : 30),
+        ),
         boxShadow: [
           BoxShadow(
             color: _primaryColor.withOpacity(0.3),
