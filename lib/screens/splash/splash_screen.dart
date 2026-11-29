@@ -110,46 +110,43 @@ class _WindowsSplashScreenState extends State<WindowsSplashScreen>
 
   /// Left Column: Brand Logo, Fabrication Workshop Imagery & Curved Accents
   Widget _buildLeftBrandingPanel() {
-    return Container(
-      width: 330,
-      height: 506,
-      color: const Color(0xFF0F172A),
-      child: Stack(
-        children: [
-          // Top-left curved decorative glow
-          Positioned(
-            top: -60,
-            left: -60,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _accentBlue.withValues(alpha: 0.22),
+    return ClipRect(
+      child: SizedBox(
+        width: 330,
+        height: double.infinity,
+        child: Material(
+          color: const Color(0xFF0F172A),
+          child: Stack(
+            children: [
+              // Top-left curved decorative glow
+              Positioned(
+                top: -60,
+                left: -60,
+                child: Container(
+                  width: 180,
+                  height: 180,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _accentBlue.withValues(alpha: 0.22),
+                  ),
+                ),
               ),
-            ),
-          ),
 
-          // Bottom curved decorative wave element
-          Positioned(
-            bottom: -40,
-            right: -30,
-            child: Container(
-              width: 200,
-              height: 120,
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(100),
-                ),
-                gradient: LinearGradient(
-                  colors: [
-                    _accentBlue.withValues(alpha: 0.2),
-                    Colors.transparent,
-                  ],
+              // Bottom curved decorative wave element (solid alpha fill, no shader gradient)
+              Positioned(
+                bottom: -40,
+                right: -30,
+                child: Container(
+                  width: 200,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(100),
+                    ),
+                    color: _accentBlue.withValues(alpha: 0.16),
+                  ),
                 ),
               ),
-            ),
-          ),
 
           // Lower Section: Custom Blue-tinted Fabrication & Welding Animation
           Positioned(
@@ -253,6 +250,8 @@ class _WindowsSplashScreenState extends State<WindowsSplashScreen>
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

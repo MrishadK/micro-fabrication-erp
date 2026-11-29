@@ -13,17 +13,18 @@ class FabricationWeldingPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // 1. Background atmospheric glow
-    final glowPaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(0.2, 0.4),
-        radius: 0.8,
-        colors: [
-          const Color(0xFF1E3A8A).withValues(alpha: 0.35),
-          const Color(0xFF0F172A).withValues(alpha: 0.0),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, w, h));
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), glowPaint);
+    // 1. Background atmospheric glow (layered solid fills — no shader gradients for legacy GPUs)
+    final glowCenter = Offset(w * 0.58, h * 0.54);
+    canvas.drawCircle(
+      glowCenter,
+      w * 0.42,
+      Paint()..color = const Color(0xFF1E3A8A).withValues(alpha: 0.14),
+    );
+    canvas.drawCircle(
+      glowCenter,
+      w * 0.26,
+      Paint()..color = const Color(0xFF1E3A8A).withValues(alpha: 0.22),
+    );
 
     // 2. Structural Steel Framework (Girders & Trusses)
     final steelPaint = Paint()
@@ -91,11 +92,14 @@ class FabricationWeldingPainter extends CustomPainter {
     final pulse = 0.7 + 0.3 * sin(animationValue * 2 * pi * 3);
     final flicker = 0.5 + 0.5 * cos(animationValue * 2 * pi * 7);
 
-    // Core arc flash
+    // Core arc flash (layered concentric circles — avoids MaskFilter shader issues)
+    final outerArcPaint = Paint()
+      ..color = const Color(0xFF38BDF8).withValues(alpha: 0.22 * pulse);
+    canvas.drawCircle(Offset(torchX, torchY), 14 * pulse, outerArcPaint);
+
     final arcPaint = Paint()
-      ..color = const Color(0xFFE0F2FE).withValues(alpha: 0.7 * pulse)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-    canvas.drawCircle(Offset(torchX, torchY), 10 * pulse, arcPaint);
+      ..color = const Color(0xFFE0F2FE).withValues(alpha: 0.55 * pulse);
+    canvas.drawCircle(Offset(torchX, torchY), 8.5 * pulse, arcPaint);
 
     final innerArcPaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.95 * flicker);

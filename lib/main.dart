@@ -166,6 +166,7 @@ class _FabAppState extends State<FabApp> with WindowListener {
       title: 'Micro',
       theme: ThemeData(
         useMaterial3: true,
+        splashFactory: InkRipple.splashFactory,
         scaffoldBackgroundColor: const Color(0xFFF5F7FA),
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF1A237E),
