@@ -585,24 +585,38 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
           // Vertical Divider
           Container(width: 1, color: Colors.grey.withOpacity(0.15)),
           // Right Interactive Onboarding Panel
-          Expanded(flex: 6, child: _buildRightActionsPanel()),
+          Expanded(
+            flex: 6,
+            child: _buildRightActionsPanel(embeddedInScroll: false),
+          ),
         ],
       ),
     );
   }
 
-  /// Responsive Fallback Layout for smaller windows
+  /// Responsive Fallback Layout for smaller windows & mobile screens
   Widget _buildNarrowScreenLayout() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 580),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               _buildBrandHeader(),
-              const SizedBox(height: 28),
-              _buildRightActionsPanel(),
+              const SizedBox(height: 24),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.grey.withOpacity(0.18)),
+                  ),
+                  child: _buildRightActionsPanel(embeddedInScroll: true),
+                ),
+              ),
             ],
           ),
         ),
@@ -645,38 +659,40 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
                 ),
               ),
               const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'MICRO',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _accent,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Text(
-                      'DESKTOP WORKSTATION',
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'MICRO',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
                       ),
                     ),
-                  ),
-                ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _accent,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'DESKTOP WORKSTATION',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -736,13 +752,17 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'v0.2.4 • Developed by Rishad',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.65),
-                  fontSize: 12,
+              Expanded(
+                child: Text(
+                  'v0.2.4 • Developed by Rishad',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.65),
+                    fontSize: 12,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: _showSyncHelpDialog,
                 borderRadius: BorderRadius.circular(8),
@@ -869,38 +889,77 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
   }
 
   /// Right Actions Panel: Restore options & fresh start
-  Widget _buildRightActionsPanel() {
+  Widget _buildRightActionsPanel({bool embeddedInScroll = false}) {
     if (_restoreSuccess) {
       return _buildSuccessCard();
     }
 
+    final actionCards = <Widget>[
+      // CARD 1: GOOGLE DRIVE RESTORE (HERO ACTION)
+      _buildGoogleDriveActionCard(),
+      const SizedBox(height: 16),
+
+      // CARD 2: LOCAL FILE RESTORE
+      _buildLocalFileActionCard(),
+      const SizedBox(height: 20),
+
+      // Divider OR
+      Row(
+        children: [
+          const Expanded(child: Divider()),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'OR',
+              style: TextStyle(
+                color: Colors.grey[400],
+                fontWeight: FontWeight.bold,
+                fontSize: 11,
+              ),
+            ),
+          ),
+          const Expanded(child: Divider()),
+        ],
+      ),
+      const SizedBox(height: 16),
+
+      // CARD 3: START FRESH
+      _buildStartFreshActionCard(),
+    ];
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 36),
+      padding: EdgeInsets.symmetric(
+        horizontal: embeddedInScroll ? 20 : 40,
+        vertical: embeddedInScroll ? 24 : 36,
+      ),
       color: Colors.white,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header Row
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Get Started',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF1E293B),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Get Started',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF1E293B),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Restore from your Android phone or begin fresh',
-                    style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      'Restore from your Android phone or begin fresh',
+                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
                 tooltip: 'How to restore from Android',
@@ -957,7 +1016,10 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
                           label: const Text('Fix Client ID'),
                           style: TextButton.styleFrom(
                             foregroundColor: Colors.red[900],
-                            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            textStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         TextButton.icon(
@@ -966,7 +1028,10 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
                           label: const Text('Pick Local .db File'),
                           style: TextButton.styleFrom(
                             foregroundColor: Colors.red[900],
-                            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            textStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ],
@@ -1017,44 +1082,20 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
             ),
           ],
 
-          // Main Action Cards
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                // CARD 1: GOOGLE DRIVE RESTORE (HERO ACTION)
-                _buildGoogleDriveActionCard(),
-                const SizedBox(height: 16),
-
-                // CARD 2: LOCAL FILE RESTORE
-                _buildLocalFileActionCard(),
-                const SizedBox(height: 20),
-
-                // Divider OR
-                Row(
-                  children: [
-                    const Expanded(child: Divider()),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        'OR',
-                        style: TextStyle(
-                          color: Colors.grey[400],
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                    const Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // CARD 3: START FRESH
-                _buildStartFreshActionCard(),
-              ],
+          // Main Action Cards (use Column when inside outer SingleChildScrollView)
+          if (embeddedInScroll)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: actionCards,
+            )
+          else
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: actionCards,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -1103,7 +1144,10 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           const Text(
                             'Restore from Google Drive',
@@ -1113,7 +1157,6 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
                               color: Color(0xFF0F172A),
                             ),
                           ),
-                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,

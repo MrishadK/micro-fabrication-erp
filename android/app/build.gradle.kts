@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.Aitectra.micro"
-    ndkVersion = "27.0.12077973"
+    ndkVersion = flutter.ndkVersion
 
     compileSdk = flutter.compileSdkVersion
 

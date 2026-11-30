@@ -26,6 +26,34 @@ class PdfService {
     return 7;
   }
 
+  /// Resolves the receipt header date:
+  /// - Detailed Bill (`isDetailed: true`) uses `completed_at` (or the latest
+  ///   delivery date if partially delivered), falling back to `created_at`.
+  /// - Simple Job Card (`isDetailed: false`) keeps the original job `created_at`.
+  static DateTime resolveReceiptDate(
+    Map<String, dynamic> job, {
+    bool isDetailed = true,
+    String? latestDeliveryDate,
+  }) {
+    DateTime? tryParseIso(dynamic raw) {
+      if (raw == null) return null;
+      final str = raw.toString().trim();
+      if (str.isEmpty) return null;
+      return DateTime.tryParse(str);
+    }
+
+    if (isDetailed) {
+      final completed = tryParseIso(job['completed_at']);
+      if (completed != null) return completed;
+      final delivered = tryParseIso(
+        latestDeliveryDate ?? job['latest_delivery_date'],
+      );
+      if (delivered != null) return delivered;
+    }
+
+    return tryParseIso(job['created_at']) ?? DateTime.now();
+  }
+
   Future<Uint8List> buildReceipt(
     Map<String, dynamic> job, {
     bool isDetailed = true,
@@ -42,10 +70,6 @@ class PdfService {
     } catch (e) {
       print("Could not load logo.png: $e");
     }
-
-    final date = DateFormat(
-      'dd/MM/yyyy',
-    ).format(DateTime.parse(job['created_at'] ?? DateTime.now().toIso8601String()));
 
     String receiptNo =
         (job['bill_no'] != null && job['bill_no'].toString().trim().isNotEmpty)
@@ -135,12 +159,18 @@ class PdfService {
     double normalPaid = (job['paid_sum'] as num?)?.toDouble() ?? 0.0;
     double balanceAmt = 0.0;
 
+    String? completedAtStr = job['completed_at']?.toString();
+    String? latestDeliveryStr = job['latest_delivery_date']?.toString();
+    String? createdAtStr = job['created_at']?.toString();
+
     if (isDetailed) {
       final db = await DatabaseHelper.instance.database;
-      // 🔥 FIX 1: Added 'j.total_cost' to the query so the PDF catches live edits!
+      // 🔥 FIX 1: Added 'j.total_cost' and delivery/completion dates so PDF catches live edits!
       final freshJobRes = await db.rawQuery(
         '''
         SELECT j.advance_paid, j.scrap_value, j.discount, j.total_cost,
+               j.completed_at, j.created_at,
+               (SELECT MAX(delivery_date) FROM deliveries WHERE job_id = j.id) as latest_delivery_date,
                (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE job_id = j.id) as paid_sum
         FROM jobs j
         WHERE j.id = ?
@@ -155,12 +185,27 @@ class PdfService {
         normalPaid = (freshJob['paid_sum'] as num?)?.toDouble() ?? 0.0;
         scrapAmt = (freshJob['scrap_value'] as num?)?.toDouble() ?? 0.0;
         discountAmt = (freshJob['discount'] as num?)?.toDouble() ?? 0.0;
+        completedAtStr = freshJob['completed_at']?.toString() ?? completedAtStr;
+        latestDeliveryStr =
+            freshJob['latest_delivery_date']?.toString() ?? latestDeliveryStr;
+        createdAtStr = freshJob['created_at']?.toString() ?? createdAtStr;
       }
 
       double totalReceived = advanceAmt + normalPaid;
       balanceAmt = totalAmt - (totalReceived + scrapAmt + discountAmt);
       // Allow negative balance to show as CREDIT (do NOT clamp to 0)
     }
+
+    final resolvedDate = resolveReceiptDate(
+      {
+        ...job,
+        if (completedAtStr != null) 'completed_at': completedAtStr,
+        if (createdAtStr != null) 'created_at': createdAtStr,
+      },
+      isDetailed: isDetailed,
+      latestDeliveryDate: latestDeliveryStr,
+    );
+    final date = DateFormat('dd/MM/yyyy').format(resolvedDate);
 
     // Dynamically change header based on the payment status
     String headerTitle = "JOB CARD";
