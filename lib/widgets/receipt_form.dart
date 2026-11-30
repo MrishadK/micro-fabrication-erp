@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -33,6 +34,9 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _placeCtrl = TextEditingController();
+  final _nameFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+  final _placeFocus = FocusNode();
   final _costCtrl = TextEditingController();
   final _advanceCtrl = TextEditingController();
   final _detailsCtrl = TextEditingController();
@@ -65,6 +69,9 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _placeCtrl.dispose();
+    _nameFocus.dispose();
+    _phoneFocus.dispose();
+    _placeFocus.dispose();
     _costCtrl.dispose();
     _advanceCtrl.dispose();
     _detailsCtrl.dispose();
@@ -727,61 +734,155 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
     );
   }
 
-  Widget _buildClientAutocompleteField() {
+  void _applyClientSelection(Map<String, dynamic> client) {
+    final name = client['client_name']?.toString().trim() ?? '';
+    final phone = DatabaseHelper.cleanClientPhone(client['client_phone']);
+    final place = client['client_place']?.toString().trim() ?? '';
+    setState(() {
+      if (_nameCtrl.text != name) _nameCtrl.text = name;
+      if (_phoneCtrl.text != phone) _phoneCtrl.text = phone;
+      if (_placeCtrl.text != place) _placeCtrl.text = place;
+    });
+  }
+
+  Widget _buildClientLookupField({
+    required TextEditingController controller,
+    required FocusNode focusNode,
+    required String hintText,
+    required IconData icon,
+    required Future<List<Map<String, Object?>>> Function(String query) searchFn,
+    required String Function(Map<String, dynamic> option) primaryTextBuilder,
+    required List<String> Function(Map<String, dynamic> option)
+        secondaryPartsBuilder,
+    TextInputType? keyboardType,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+  }) {
     return Autocomplete<Map<String, dynamic>>(
-      initialValue: TextEditingValue(text: _nameCtrl.text),
-      optionsBuilder: (v) async => v.text.isEmpty
-          ? []
-          : await DatabaseHelper.instance.searchClients(v.text),
-      displayStringForOption: (o) => o['client_name'].toString(),
+      textEditingController: controller,
+      focusNode: focusNode,
+      optionsBuilder: (v) async {
+        if (!focusNode.hasFocus || v.text.trim().isEmpty) {
+          return const Iterable<Map<String, dynamic>>.empty();
+        }
+        return await searchFn(v.text);
+      },
+      displayStringForOption: primaryTextBuilder,
       optionsViewOpenDirection: OptionsViewOpenDirection.down,
-      onSelected: (o) => setState(() {
-        _nameCtrl.text = o['client_name'];
-        _phoneCtrl.text = o['client_phone'] ?? "";
-        _placeCtrl.text = o['client_place'] ?? "";
-      }),
+      onSelected: _applyClientSelection,
       optionsViewBuilder: (context, onSelected, options) {
+        final box = focusNode.context?.findRenderObject() as RenderBox?;
+        final fieldWidth = (box != null && box.hasSize)
+            ? math.min(300.0, box.size.width)
+            : 260.0;
         return ScrollableAutocompleteOptions<Map<String, dynamic>>(
           options: options,
           onSelected: onSelected,
-          preferredWidth: 300,
+          preferredWidth: fieldWidth,
           maxHeight: 190,
-          itemBuilder: (ctx, option) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  option['client_name']?.toString() ?? '',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                ),
-                if (option['client_place'] != null &&
-                    option['client_place'].toString().isNotEmpty)
+          itemBuilder: (ctx, option) {
+            final primary = primaryTextBuilder(option);
+            final secondary = secondaryPartsBuilder(option)
+                .where((part) => part.isNotEmpty)
+                .join(' • ');
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    option['client_place'].toString(),
-                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                    primary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-              ],
-            ),
-          ),
+                  if (secondary.isNotEmpty)
+                    Text(
+                      secondary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                    ),
+                ],
+              ),
+            );
+          },
         );
       },
       fieldViewBuilder: (ctx, ctrl, focus, onEdit) {
-        if (!focus.hasFocus && ctrl.text != _nameCtrl.text) {
-          ctrl.text = _nameCtrl.text;
-        }
         return SizedBox(
           height: 44,
           child: TextFormField(
             controller: ctrl,
             focusNode: focus,
             style: const TextStyle(fontSize: 13.5),
-            textCapitalization: TextCapitalization.words,
-            decoration: _inputDec("Client Name *", icon: Icons.person_outline),
-            onChanged: (v) => _nameCtrl.text = v,
+            keyboardType: keyboardType,
+            textCapitalization: textCapitalization,
+            decoration: _inputDec(hintText, icon: icon),
+            onFieldSubmitted: (_) => onEdit(),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildClientAutocompleteField() {
+    return _buildClientLookupField(
+      controller: _nameCtrl,
+      focusNode: _nameFocus,
+      hintText: "Client Name *",
+      icon: Icons.person_outline,
+      textCapitalization: TextCapitalization.words,
+      searchFn: DatabaseHelper.instance.searchClients,
+      primaryTextBuilder: (o) => o['client_name']?.toString().trim() ?? '',
+      secondaryPartsBuilder: (o) => [
+        o['client_place']?.toString().trim() ?? '',
+        DatabaseHelper.cleanClientPhone(o['client_phone']),
+      ],
+    );
+  }
+
+  Widget _buildPhoneAutocompleteField(String hintText) {
+    return _buildClientLookupField(
+      controller: _phoneCtrl,
+      focusNode: _phoneFocus,
+      hintText: hintText,
+      icon: Icons.phone_outlined,
+      keyboardType: TextInputType.phone,
+      searchFn: DatabaseHelper.instance.searchClientsByPhone,
+      primaryTextBuilder: (o) {
+        final phone = DatabaseHelper.cleanClientPhone(o['client_phone']);
+        return phone.isNotEmpty
+            ? phone
+            : (o['client_name']?.toString().trim() ?? '');
+      },
+      secondaryPartsBuilder: (o) => [
+        o['client_name']?.toString().trim() ?? '',
+        o['client_place']?.toString().trim() ?? '',
+      ],
+    );
+  }
+
+  Widget _buildPlaceAutocompleteField(String hintText) {
+    return _buildClientLookupField(
+      controller: _placeCtrl,
+      focusNode: _placeFocus,
+      hintText: hintText,
+      icon: Icons.location_on_outlined,
+      textCapitalization: TextCapitalization.words,
+      searchFn: DatabaseHelper.instance.searchClientsByPlace,
+      primaryTextBuilder: (o) {
+        final place = o['client_place']?.toString().trim() ?? '';
+        return place.isNotEmpty
+            ? place
+            : (o['client_name']?.toString().trim() ?? '');
+      },
+      secondaryPartsBuilder: (o) => [
+        o['client_name']?.toString().trim() ?? '',
+        DatabaseHelper.cleanClientPhone(o['client_phone']),
+      ],
     );
   }
 
@@ -835,29 +936,9 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(
-                child: SizedBox(
-                  height: 44,
-                  child: TextFormField(
-                    controller: _phoneCtrl,
-                    style: const TextStyle(fontSize: 13.5),
-                    keyboardType: TextInputType.phone,
-                    decoration: _inputDec("Phone", icon: Icons.phone_outlined),
-                  ),
-                ),
-              ),
+              Expanded(child: _buildPhoneAutocompleteField("Phone")),
               const SizedBox(width: 8),
-              Expanded(
-                child: SizedBox(
-                  height: 44,
-                  child: TextFormField(
-                    controller: _placeCtrl,
-                    style: const TextStyle(fontSize: 13.5),
-                    textCapitalization: TextCapitalization.words,
-                    decoration: _inputDec("Place", icon: Icons.location_on_outlined),
-                  ),
-                ),
-              ),
+              Expanded(child: _buildPlaceAutocompleteField("Place")),
             ],
           ),
         ],
@@ -869,31 +950,9 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
       children: [
         Expanded(flex: 4, child: _buildClientAutocompleteField()),
         const SizedBox(width: 8),
-        Expanded(
-          flex: 3,
-          child: SizedBox(
-            height: 44,
-            child: TextFormField(
-              controller: _phoneCtrl,
-              style: const TextStyle(fontSize: 13.5),
-              keyboardType: TextInputType.phone,
-              decoration: _inputDec("Phone Number", icon: Icons.phone_outlined),
-            ),
-          ),
-        ),
+        Expanded(flex: 3, child: _buildPhoneAutocompleteField("Phone Number")),
         const SizedBox(width: 8),
-        Expanded(
-          flex: 3,
-          child: SizedBox(
-            height: 44,
-            child: TextFormField(
-              controller: _placeCtrl,
-              style: const TextStyle(fontSize: 13.5),
-              textCapitalization: TextCapitalization.words,
-              decoration: _inputDec("Place / City", icon: Icons.location_on_outlined),
-            ),
-          ),
-        ),
+        Expanded(flex: 3, child: _buildPlaceAutocompleteField("Place / City")),
         const SizedBox(width: 8),
         _buildDeadlinePickerButton(),
       ],

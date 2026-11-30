@@ -60,6 +60,25 @@ class DatabaseHelper {
     }
   }
 
+  /// Opens an isolated in-memory database with the full schema for tests.
+  @visibleForTesting
+  Future<Database> openInMemoryForTest() async {
+    await close();
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    final db = await databaseFactory.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(
+        version: _dbVersion,
+        onConfigure: _onConfigure,
+        onCreate: _createDB,
+        onUpgrade: _onUpgrade,
+      ),
+    );
+    _database = db;
+    return db;
+  }
+
   Future _onConfigure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
   }
@@ -1091,13 +1110,53 @@ class DatabaseHelper {
     return list;
   }
 
-  Future<List<Map<String, Object?>>> searchClients(String q) async {
+  static const Set<String> _clientSearchColumns = {
+    'client_name',
+    'client_phone',
+    'client_place',
+  };
+
+  /// Normalizes persisted phone values (e.g. strips trailing `.0` from numeric imports).
+  static String cleanClientPhone(dynamic raw) {
+    if (raw == null) return '';
+    final s = raw.toString().trim();
+    return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
+  }
+
+  Future<List<Map<String, Object?>>> _searchClientsByColumn(
+    String column,
+    String q, {
+    bool matchContains = true,
+  }) async {
+    assert(_clientSearchColumns.contains(column));
+    if (!_clientSearchColumns.contains(column)) return [];
+    final clean = q.trim();
+    if (clean.isEmpty) return [];
     final db = await instance.database;
+    final pattern = matchContains ? '%$clean%' : '$clean%';
     return await db.rawQuery(
-      "SELECT DISTINCT client_name, client_phone, client_place FROM jobs WHERE client_name LIKE ? LIMIT 5",
-      ['$q%'],
+      '''
+      SELECT client_name, client_phone, client_place
+      FROM jobs
+      WHERE $column IS NOT NULL
+        AND TRIM($column) != ''
+        AND $column LIKE ?
+      GROUP BY client_name, client_phone, client_place
+      ORDER BY CASE WHEN $column LIKE ? THEN 0 ELSE 1 END, MAX(id) DESC
+      LIMIT 8
+      ''',
+      [pattern, '$clean%'],
     );
   }
+
+  Future<List<Map<String, Object?>>> searchClients(String q) =>
+      _searchClientsByColumn('client_name', q, matchContains: false);
+
+  Future<List<Map<String, Object?>>> searchClientsByPhone(String q) =>
+      _searchClientsByColumn('client_phone', q, matchContains: true);
+
+  Future<List<Map<String, Object?>>> searchClientsByPlace(String q) =>
+      _searchClientsByColumn('client_place', q, matchContains: true);
 
   // --- SAFE EDIT FUNCTIONS ---
   Future<int> updatePaymentRecord(
