@@ -1273,6 +1273,7 @@ class _WagesViewState extends State<WagesView> {
             // rate — that would re-introduce the same-day leak.
             'locked_daily_wage':
                 (v['locked_daily_wage'] as num?)?.toDouble() ?? 0.0,
+            'note': v['note'] ?? '',
           });
         });
         await DatabaseHelper.instance.updateWorkerAttendance(
@@ -3219,6 +3220,10 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
           : '',
     );
 
+    final noteCtrl = TextEditingController(
+      text: (currentData['note'] as String?) ?? '',
+    );
+
     final isDesktop = MediaQuery.of(context).size.width >= 750;
     final excludeWinSemantics = defaultTargetPlatform == TargetPlatform.windows;
 
@@ -3501,6 +3506,22 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    TextField(
+                      controller: noteCtrl,
+                      maxLines: 2,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Note (Optional)',
+                        hintText: 'e.g. Outside client work, special task…',
+                        prefixIcon: Icon(Icons.sticky_note_2_outlined),
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
@@ -3531,6 +3552,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                 'tasks': [],
                                 'mode': 'daily',
                                 'locked_daily_wage': lockedWage,
+                                'note': noteCtrl.text.trim(),
                               };
                             } else {
                               _attendanceMap[key] = {
@@ -3540,6 +3562,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                                 'tasks': tasks,
                                 'mode': 'piece',
                                 'locked_daily_wage': lockedWage,
+                                'note': noteCtrl.text.trim(),
                               };
                             }
                           });
@@ -3606,7 +3629,10 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       );
     }
 
-    Future.delayed(const Duration(milliseconds: 400), pieceCtrl.dispose);
+    Future.delayed(const Duration(milliseconds: 400), () {
+      pieceCtrl.dispose();
+      noteCtrl.dispose();
+    });
   }
 
   Widget _buildPieceContent({
@@ -5103,6 +5129,8 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       }
     }
 
+    final String dayNote = data != null ? ((data['note'] as String?) ?? '') : '';
+
     Color bg = date.weekday == DateTime.sunday
         ? Colors.red[50]!
         : Colors.grey[100]!;
@@ -5193,6 +5221,19 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                     ),
                   ),
                 ),
+            if (dayNote.isNotEmpty)
+              Positioned(
+                top: 4,
+                left: 4,
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: Colors.amber[700],
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

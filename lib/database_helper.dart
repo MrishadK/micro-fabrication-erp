@@ -14,7 +14,8 @@ class DatabaseHelper {
 
   static const String _dbName = 'fab_shop_pro.db';
   // Version 14: added locked_daily_wage to worker_attendance
-  static const int _dbVersion = 14;
+  // Version 15: added note to worker_attendance
+  static const int _dbVersion = 15;
 
   DatabaseHelper._init();
 
@@ -147,6 +148,7 @@ class DatabaseHelper {
         pieces REAL DEFAULT 0.0,
         tasks TEXT DEFAULT '[]', 
         locked_daily_wage REAL DEFAULT 0.0,
+        note TEXT DEFAULT '',
         PRIMARY KEY (worker_id, date),
         FOREIGN KEY(worker_id) REFERENCES workers(id) ON DELETE CASCADE
       )
@@ -316,6 +318,16 @@ class DatabaseHelper {
         debugPrint("Version 14 Migration Error: $e");
       }
     }
+    // Version 15 Migration: Add optional note column
+    if (oldVersion < 15) {
+      try {
+        await db.execute(
+          "ALTER TABLE worker_attendance ADD COLUMN note TEXT DEFAULT ''",
+        );
+      } catch (e) {
+        debugPrint("Version 15 Migration Error: $e");
+      }
+    }
   }
 
   // ====================================================
@@ -403,6 +415,7 @@ class DatabaseHelper {
           'pieces': entry['pieces'] ?? 0.0,
           'tasks': jsonEncode(entry['tasks'] ?? []),
           'locked_daily_wage': entry['locked_daily_wage'] ?? 0.0,
+          'note': entry['note'] ?? '',
         });
       }
       await batch.commit(noResult: true);
@@ -432,6 +445,7 @@ class DatabaseHelper {
         double pieces = (row['pieces'] as num?)?.toDouble() ?? 0.0;
         double lockedWage =
             (row['locked_daily_wage'] as num?)?.toDouble() ?? 0.0;
+        final String note = (row['note'] as String?) ?? '';
         List<dynamic> tasksList = [];
         try {
           if (row['tasks'] != null) {
@@ -445,6 +459,7 @@ class DatabaseHelper {
           'pieces': pieces,
           'tasks': tasksList,
           'locked_daily_wage': lockedWage,
+          'note': note,
         };
       }
 
