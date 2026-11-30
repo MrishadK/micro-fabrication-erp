@@ -745,6 +745,94 @@ class DatabaseHelper {
   static String formatPieceQty(double v) =>
       v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(1);
 
+  /// Formats a piece rate without trailing `.0` while preserving exact decimals.
+  static String formatPieceRate(double rate) =>
+      rate % 1 == 0 ? rate.toInt().toString() : rate.toString();
+
+  static void _collectPieceTaskEntries(
+    Map<String, Map<String, dynamic>> byKey,
+    Iterable<dynamic> items,
+  ) {
+    for (final raw in items) {
+      if (raw is! Map) continue;
+      final name = (raw['name'] ?? '').toString().trim();
+      final rate = (raw['rate'] as num?)?.toDouble() ?? 0.0;
+      if (name.isEmpty || rate <= 0) continue;
+      final key = name.toLowerCase();
+      byKey.putIfAbsent(key, () => {'name': name, 'rate': rate});
+    }
+  }
+
+  /// Builds a deduplicated list of `{name, rate}` piece tasks ordered by priority:
+  /// worker presets, active day tasks, in-memory attendance, worker DB history,
+  /// other workers' DB history, and other workers' presets.
+  static List<Map<String, dynamic>> buildPieceTaskCatalog({
+    Iterable<dynamic> predefinedItems = const [],
+    Iterable<dynamic> currentDayTasks = const [],
+    Map<String, dynamic> attendanceMap = const {},
+    Iterable<dynamic> savedWorkerTasks = const [],
+    Iterable<dynamic> savedOtherWorkerTasks = const [],
+    Iterable<dynamic> otherWorkerPredefinedItems = const [],
+  }) {
+    final Map<String, Map<String, dynamic>> byKey = {};
+
+    _collectPieceTaskEntries(byKey, predefinedItems);
+    _collectPieceTaskEntries(byKey, currentDayTasks.toList().reversed);
+
+    final sortedDates = attendanceMap.keys.toList()
+      ..sort((a, b) => b.compareTo(a));
+    for (final dateKey in sortedDates) {
+      final entry = attendanceMap[dateKey];
+      if (entry is Map && entry['tasks'] is Iterable) {
+        _collectPieceTaskEntries(
+          byKey,
+          (entry['tasks'] as Iterable).toList().reversed,
+        );
+      }
+    }
+
+    _collectPieceTaskEntries(byKey, savedWorkerTasks);
+    _collectPieceTaskEntries(byKey, savedOtherWorkerTasks);
+    _collectPieceTaskEntries(byKey, otherWorkerPredefinedItems);
+
+    return byKey.values.toList();
+  }
+
+  /// Returns an exact case-insensitive match from [catalog] if available.
+  static Map<String, dynamic>? matchPieceTaskByName(
+    List<Map<String, dynamic>> catalog,
+    String name,
+  ) {
+    final needle = name.trim().toLowerCase();
+    if (needle.isEmpty) return null;
+    for (final entry in catalog) {
+      if (entry['name'].toString().trim().toLowerCase() == needle) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  /// Filters [catalog] by [query], prioritizing prefix matches over substrings.
+  static List<Map<String, dynamic>> filterPieceTaskCatalog(
+    List<Map<String, dynamic>> catalog,
+    String query,
+  ) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    final prefix = <Map<String, dynamic>>[];
+    final contains = <Map<String, dynamic>>[];
+    for (final entry in catalog) {
+      final lower = entry['name'].toString().trim().toLowerCase();
+      if (lower.startsWith(q)) {
+        prefix.add(entry);
+      } else if (lower.contains(q)) {
+        contains.add(entry);
+      }
+    }
+    return [...prefix, ...contains];
+  }
+
   /// Sums piece quantities matching [billNo] inside a single task list.
   static double sumTasksPiecesForBill(Iterable<dynamic> tasks, String billNo) {
     final cleanBill = billNo.trim();
@@ -821,6 +909,69 @@ class DatabaseHelper {
       excludeWorkerId: excludeWorkerId,
     );
     return totals[cleanBill] ?? 0.0;
+  }
+
+  /// Loads known piece-work tasks and their latest piece rates across workers,
+  /// prioritizing the active worker's presets and recent entries.
+  Future<List<Map<String, dynamic>>> getPieceTaskCatalog({
+    int? workerId,
+    Iterable<dynamic> predefinedItems = const [],
+    Iterable<dynamic> currentDayTasks = const [],
+    Map<String, dynamic> attendanceMap = const {},
+  }) async {
+    final db = await instance.database;
+    final attRows = await db.query(
+      'worker_attendance',
+      columns: ['worker_id', 'tasks'],
+      where: "tasks IS NOT NULL AND tasks != '[]'",
+      orderBy: 'date DESC',
+    );
+
+    final workerTasks = <Map<String, dynamic>>[];
+    final otherTasks = <Map<String, dynamic>>[];
+    for (final row in attRows) {
+      try {
+        final decoded = jsonDecode(row['tasks'] as String);
+        if (decoded is! List) continue;
+        final target =
+            (workerId != null && row['worker_id'] == workerId)
+                ? workerTasks
+                : otherTasks;
+        for (final item in decoded.reversed) {
+          if (item is Map) target.add(Map<String, dynamic>.from(item));
+        }
+      } catch (e) {
+        debugPrint('Error decoding piece task catalog entry: $e');
+      }
+    }
+
+    final workerRows = await db.query(
+      'workers',
+      columns: ['id', 'piece_items'],
+      where: "piece_items IS NOT NULL AND piece_items != '[]'",
+    );
+    final otherPresets = <Map<String, dynamic>>[];
+    for (final row in workerRows) {
+      if (workerId != null && row['id'] == workerId) continue;
+      try {
+        final decoded = jsonDecode(row['piece_items'] as String);
+        if (decoded is! List) continue;
+        for (final item in decoded) {
+          if (item is Map) otherPresets.add(Map<String, dynamic>.from(item));
+        }
+      } catch (e) {
+        debugPrint('Error decoding worker piece items: $e');
+      }
+    }
+
+    return buildPieceTaskCatalog(
+      predefinedItems: predefinedItems,
+      currentDayTasks: currentDayTasks,
+      attendanceMap: attendanceMap,
+      savedWorkerTasks: workerTasks,
+      savedOtherWorkerTasks: otherTasks,
+      otherWorkerPredefinedItems: otherPresets,
+    );
   }
 
   Future<List<Map<String, dynamic>>> _attachPieceDoneSums(
