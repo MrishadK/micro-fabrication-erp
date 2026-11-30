@@ -2202,7 +2202,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               ),
               const SizedBox(height: 10),
               FutureBuilder<List<Map<String, dynamic>>>(
-                future: DatabaseHelper.instance.getWorkersForJob(displayBillNo),
+                future: DatabaseHelper.instance.getWorkersForJob(
+                  displayBillNo,
+                  job: currentJob,
+                ),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(

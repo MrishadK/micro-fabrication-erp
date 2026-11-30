@@ -42,6 +42,7 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
   String? _linkedClientName;
   bool _isJobFound = false;
   String _canonicalBillKey = '';
+  Map<String, dynamic>? _matchedJob;
   int _jobTargetQty = 0;
   double _alreadyDonePieces = 0.0;
   int _lookupSeq = 0;
@@ -67,6 +68,7 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
         _isSearchingJob = false;
         _isJobFound = false;
         _canonicalBillKey = '';
+        _matchedJob = null;
         _jobTargetQty = 0;
         _alreadyDonePieces = 0.0;
       });
@@ -84,6 +86,7 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
       matchedKey = DatabaseHelper.resolveJobBillKey(job);
       otherWorkersDone = await DatabaseHelper.instance.getPieceDoneForJob(
         matchedKey,
+        job: job,
         excludeWorkerId: widget.workerId,
       );
     }
@@ -94,6 +97,7 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
       _isSearchingJob = false;
       if (job != null) {
         _isJobFound = true;
+        _matchedJob = job;
         _canonicalBillKey = matchedKey;
         final cName = (job['client_name'] ?? '').toString().trim();
         _linkedClientName = cName.isNotEmpty ? cName : 'Unknown Client';
@@ -102,16 +106,20 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
             DatabaseHelper.sumAttendanceMapPiecesForBill(
               widget.attendanceMap,
               matchedKey,
+              job: job,
               excludeDateKey: widget.dayKey,
             );
         final currentDayDone = DatabaseHelper.sumTasksPiecesForBill(
           widget.currentDayTasks,
           matchedKey,
+          job: job,
+          taskDate: widget.dayKey,
         );
         _alreadyDonePieces =
             otherWorkersDone + sameWorkerOtherDays + currentDayDone;
       } else {
         _isJobFound = false;
+        _matchedJob = null;
         _canonicalBillKey = '';
         _linkedClientName = 'No matching job found';
         _jobTargetQty = 0;
@@ -185,6 +193,9 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
 
     widget.onAdd({
       'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'job_id': _isJobFound && _matchedJob != null
+          ? (_matchedJob!['id'] as num?)?.toInt()
+          : null,
       'page_no': _isJobFound && _canonicalBillKey.isNotEmpty
           ? _canonicalBillKey
           : _pageCtrl.text.trim(),

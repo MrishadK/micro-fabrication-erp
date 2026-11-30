@@ -15,7 +15,8 @@ class DatabaseHelper {
   static const String _dbName = 'fab_shop_pro.db';
   // Version 14: added locked_daily_wage to worker_attendance
   // Version 15: added note to worker_attendance
-  static const int _dbVersion = 15;
+  // Version 16: decouple ghost piece work from non-existent jobs & support job_id
+  static const int _dbVersion = 16;
 
   DatabaseHelper._init();
 
@@ -326,6 +327,67 @@ class DatabaseHelper {
         );
       } catch (e) {
         debugPrint("Version 15 Migration Error: $e");
+      }
+    }
+    // Version 16 Migration: Unlink ghost piece-work tasks from deleted/non-existent jobs
+    if (oldVersion < 16) {
+      try {
+        final jobs = await db.query('jobs', columns: ['id', 'bill_no']);
+        final existingJobIds = <int>{};
+        final existingBillNos = <String>{};
+        for (final j in jobs) {
+          final id = (j['id'] as num?)?.toInt();
+          if (id != null) existingJobIds.add(id);
+          final bill = (j['bill_no'] ?? '').toString().trim().toLowerCase();
+          if (bill.isNotEmpty) existingBillNos.add(bill);
+        }
+
+        final attRows = await db.query(
+          'worker_attendance',
+          columns: ['worker_id', 'date', 'tasks'],
+          where: "tasks IS NOT NULL AND tasks != '[]'",
+        );
+        for (final row in attRows) {
+          try {
+            final tasks = jsonDecode(row['tasks'] as String);
+            if (tasks is! List) continue;
+            bool changed = false;
+            for (final t in tasks) {
+              if (t is! Map) continue;
+              final tJobId = (t['job_id'] as num?)?.toInt();
+              final tPageNo =
+                  (t['page_no'] ?? '').toString().trim().toLowerCase();
+              if (tPageNo.isEmpty && tJobId == null) continue;
+
+              bool hasMatchingJob = false;
+              if (tJobId != null && existingJobIds.contains(tJobId)) {
+                hasMatchingJob = true;
+              } else if (tJobId == null && tPageNo.isNotEmpty) {
+                if (existingBillNos.contains(tPageNo) ||
+                    existingJobIds.contains(int.tryParse(tPageNo))) {
+                  hasMatchingJob = true;
+                }
+              }
+
+              if (!hasMatchingJob) {
+                t['job_id'] = null;
+                t['page_no'] = '';
+                t['client_name'] = null;
+                changed = true;
+              }
+            }
+            if (changed) {
+              await db.update(
+                'worker_attendance',
+                {'tasks': jsonEncode(tasks)},
+                where: 'worker_id = ? AND date = ?',
+                whereArgs: [row['worker_id'], row['date']],
+              );
+            }
+          } catch (_) {}
+        }
+      } catch (e) {
+        debugPrint("Version 16 Migration Error: $e");
       }
     }
   }
@@ -709,6 +771,54 @@ class DatabaseHelper {
     return await db.transaction((txn) async {
       await txn.delete('deliveries', where: 'job_id = ?', whereArgs: [id]);
       await txn.delete('payments', where: 'job_id = ?', whereArgs: [id]);
+
+      // Unlink piece-work tasks in worker_attendance that pointed to this job
+      final jobRows = await txn.query(
+        'jobs',
+        columns: ['id', 'bill_no'],
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (jobRows.isNotEmpty) {
+        final billNo =
+            (jobRows.first['bill_no'] ?? '').toString().trim().toLowerCase();
+        final attRows = await txn.query(
+          'worker_attendance',
+          columns: ['worker_id', 'date', 'tasks'],
+          where: "tasks IS NOT NULL AND tasks != '[]'",
+        );
+        for (final row in attRows) {
+          try {
+            final tasks = jsonDecode(row['tasks'] as String);
+            if (tasks is! List) continue;
+            bool changed = false;
+            for (final t in tasks) {
+              if (t is! Map) continue;
+              final tJobId = (t['job_id'] as num?)?.toInt();
+              final tPageNo =
+                  (t['page_no'] ?? '').toString().trim().toLowerCase();
+              if (tJobId == id ||
+                  (tJobId == null &&
+                      billNo.isNotEmpty &&
+                      tPageNo == billNo)) {
+                t['job_id'] = null;
+                t['page_no'] = '';
+                t['client_name'] = null;
+                changed = true;
+              }
+            }
+            if (changed) {
+              await txn.update(
+                'worker_attendance',
+                {'tasks': jsonEncode(tasks)},
+                where: 'worker_id = ? AND date = ?',
+                whereArgs: [row['worker_id'], row['date']],
+              );
+            }
+          } catch (_) {}
+        }
+      }
+
       return await txn.delete('jobs', where: 'id = ?', whereArgs: [id]);
     });
   }
@@ -848,15 +958,87 @@ class DatabaseHelper {
     return [...prefix, ...contains];
   }
 
+  /// Determines whether a piece-work [task] belongs to the given [job].
+  ///
+  /// Prevents cross-job collisions by checking:
+  /// 1. Direct [job_id] match if present in the task and job.
+  /// 2. Key matching against [bill_no] and [id].
+  /// 3. Calendar date sanity check: a piece-work task performed on [taskDate]
+  ///    cannot predate the job's creation date.
+  /// 4. Client name check: if the task recorded a specific client name,
+  ///    it must be compatible with the job's client name.
+  static bool taskMatchesJob(
+    Map<String, dynamic> task,
+    Map<String, dynamic> job, {
+    String? taskDate,
+  }) {
+    // 1. Direct Job ID match if task has job_id
+    final taskJobId = (task['job_id'] as num?)?.toInt();
+    final jobId = (job['id'] as num?)?.toInt();
+    if (taskJobId != null && jobId != null) {
+      return taskJobId == jobId;
+    }
+
+    // 2. Bill number / key match
+    final pageNo = (task['page_no'] ?? '').toString().trim();
+    if (pageNo.isEmpty) return false;
+    final billNo = (job['bill_no'] ?? '').toString().trim();
+    final idStr = jobId != null
+        ? jobId.toString()
+        : (job['id'] ?? '').toString().trim();
+
+    final matchesKey = (billNo.isNotEmpty &&
+            pageNo.toLowerCase() == billNo.toLowerCase()) ||
+        (idStr.isNotEmpty && pageNo == idStr);
+    if (!matchesKey) return false;
+
+    // 3. Date sanity check: attendance date cannot predate job creation date
+    if (taskDate != null && taskDate.trim().isNotEmpty) {
+      final cleanTaskDate = taskDate.trim();
+      final createdAtRaw = job['created_at']?.toString().trim() ?? '';
+      if (createdAtRaw.isNotEmpty) {
+        final jobDateStr = createdAtRaw.length >= 10
+            ? createdAtRaw.substring(0, 10)
+            : '';
+        if (jobDateStr.isNotEmpty && cleanTaskDate.compareTo(jobDateStr) < 0) {
+          // Task was logged on a calendar date BEFORE the job was created.
+          return false;
+        }
+      }
+    }
+
+    // 4. Client name sanity check (if task recorded client_name)
+    final taskClient =
+        (task['client_name'] ?? '').toString().trim().toLowerCase();
+    final jobClient =
+        (job['client_name'] ?? '').toString().trim().toLowerCase();
+    if (taskClient.isNotEmpty && jobClient.isNotEmpty) {
+      final clientMatch = taskClient.contains(jobClient) ||
+          jobClient.contains(taskClient) ||
+          taskClient.startsWith(jobClient.split(' ').first);
+      if (!clientMatch) return false;
+    }
+
+    return true;
+  }
+
   /// Sums piece quantities matching [billNo] inside a single task list.
-  static double sumTasksPiecesForBill(Iterable<dynamic> tasks, String billNo) {
+  static double sumTasksPiecesForBill(
+    Iterable<dynamic> tasks,
+    String billNo, {
+    Map<String, dynamic>? job,
+    String? taskDate,
+  }) {
     final cleanBill = billNo.trim();
-    if (cleanBill.isEmpty) return 0.0;
+    if (cleanBill.isEmpty && job == null) return 0.0;
     double total = 0.0;
+    final targetJob = job ?? {'bill_no': cleanBill};
     for (final task in tasks) {
-      if (task is Map &&
-          (task['page_no']?.toString().trim() ?? '') == cleanBill) {
-        total += (task['qty'] as num?)?.toDouble() ?? 0.0;
+      if (task is Map) {
+        final mapTask = Map<String, dynamic>.from(task);
+        if (taskMatchesJob(mapTask, targetJob, taskDate: taskDate)) {
+          total += (mapTask['qty'] as num?)?.toDouble() ?? 0.0;
+        }
       }
     }
     return total;
@@ -866,13 +1048,19 @@ class DatabaseHelper {
   static double sumAttendanceMapPiecesForBill(
     Map<String, dynamic> attendanceMap,
     String billNo, {
+    Map<String, dynamic>? job,
     String? excludeDateKey,
   }) {
     double total = 0.0;
     attendanceMap.forEach((dateKey, entry) {
       if (excludeDateKey != null && dateKey == excludeDateKey) return;
       if (entry is Map && entry['tasks'] is Iterable) {
-        total += sumTasksPiecesForBill(entry['tasks'] as Iterable, billNo);
+        total += sumTasksPiecesForBill(
+          entry['tasks'] as Iterable,
+          billNo,
+          job: job,
+          taskDate: dateKey,
+        );
       }
     });
     return total;
@@ -916,14 +1104,42 @@ class DatabaseHelper {
 
   Future<double> getPieceDoneForJob(
     String billNo, {
+    Map<String, dynamic>? job,
     int? excludeWorkerId,
   }) async {
     final cleanBill = billNo.trim();
-    if (cleanBill.isEmpty) return 0.0;
-    final totals = await getPieceWorkTotalsByBill(
-      excludeWorkerId: excludeWorkerId,
+    if (cleanBill.isEmpty && job == null) return 0.0;
+    final db = await instance.database;
+    final whereParts = <String>[
+      "tasks != '[]'",
+      "tasks IS NOT NULL",
+      if (excludeWorkerId != null) "worker_id != ?",
+    ];
+    final attRows = await db.query(
+      'worker_attendance',
+      columns: ['date', 'tasks'],
+      where: whereParts.join(' AND '),
+      whereArgs: excludeWorkerId != null ? [excludeWorkerId] : null,
     );
-    return totals[cleanBill] ?? 0.0;
+
+    final targetJob = job ?? {'bill_no': cleanBill};
+    double total = 0.0;
+    for (final attRow in attRows) {
+      final taskDate = attRow['date']?.toString();
+      try {
+        final decoded = jsonDecode(attRow['tasks'] as String);
+        if (decoded is! List) continue;
+        for (final task in decoded) {
+          if (task is! Map) continue;
+          final mapTask = Map<String, dynamic>.from(task);
+          if (taskMatchesJob(mapTask, targetJob, taskDate: taskDate)) {
+            final qty = (mapTask['qty'] as num?)?.toDouble() ?? 0.0;
+            if (qty > 0) total += qty;
+          }
+        }
+      } catch (_) {}
+    }
+    return total;
   }
 
   /// Loads known piece-work tasks and their latest piece rates across workers,
@@ -993,11 +1209,32 @@ class DatabaseHelper {
     List<Map<String, Object?>> rows,
   ) async {
     if (rows.isEmpty) return [];
-    final totals = await getPieceWorkTotalsByBill();
+    final db = await instance.database;
+    final attRows = await db.query(
+      'worker_attendance',
+      columns: ['date', 'tasks'],
+      where: "tasks != '[]' AND tasks IS NOT NULL",
+    );
+
     return rows.map((row) {
       final mutable = Map<String, dynamic>.from(row);
-      final billKey = resolveJobBillKey(mutable);
-      mutable['piece_done_sum'] = totals[billKey] ?? 0.0;
+      double total = 0.0;
+      for (final attRow in attRows) {
+        final taskDate = attRow['date']?.toString();
+        try {
+          final decoded = jsonDecode(attRow['tasks'] as String);
+          if (decoded is! List) continue;
+          for (final task in decoded) {
+            if (task is! Map) continue;
+            final mapTask = Map<String, dynamic>.from(task);
+            if (taskMatchesJob(mapTask, mutable, taskDate: taskDate)) {
+              final qty = (mapTask['qty'] as num?)?.toDouble() ?? 0.0;
+              if (qty > 0) total += qty;
+            }
+          }
+        } catch (_) {}
+      }
+      mutable['piece_done_sum'] = total;
       return mutable;
     }).toList();
   }
@@ -1391,6 +1628,7 @@ class DatabaseHelper {
       'jobs',
       where: 'TRIM(bill_no) = ?',
       whereArgs: [cleanBill],
+      orderBy: "CASE WHEN status = 'Done' THEN 1 ELSE 0 END, id DESC",
       limit: 1,
     );
     if (result.isNotEmpty) return result.first;
@@ -1401,6 +1639,7 @@ class DatabaseHelper {
         'jobs',
         where: "id = ? AND (bill_no IS NULL OR TRIM(bill_no) = '')",
         whereArgs: [parsedId],
+        orderBy: "CASE WHEN status = 'Done' THEN 1 ELSE 0 END, id DESC",
         limit: 1,
       );
       if (idResult.isNotEmpty) return idResult.first;
@@ -1408,7 +1647,10 @@ class DatabaseHelper {
     return null;
   }
 
-  Future<List<Map<String, dynamic>>> getWorkersForJob(String billNo) async {
+  Future<List<Map<String, dynamic>>> getWorkersForJob(
+    String billNo, {
+    Map<String, dynamic>? job,
+  }) async {
     final db = await instance.database;
     final query = '''
       SELECT w.name as worker_name, a.date, a.tasks
@@ -1419,12 +1661,16 @@ class DatabaseHelper {
     final results = await db.rawQuery(query);
 
     List<Map<String, dynamic>> linkedWork = [];
+    final targetJob = job ?? {'bill_no': billNo.trim()};
 
     for (var row in results) {
       try {
         final tasks = jsonDecode(row['tasks'] as String) as List;
+        final taskDate = row['date'] as String?;
         for (var task in tasks) {
-          if (task['page_no']?.toString().trim() == billNo.trim()) {
+          if (task is! Map) continue;
+          final mapTask = Map<String, dynamic>.from(task);
+          if (taskMatchesJob(mapTask, targetJob, taskDate: taskDate)) {
             linkedWork.add({
               'worker_name': row['worker_name'],
               'date': row['date'],
