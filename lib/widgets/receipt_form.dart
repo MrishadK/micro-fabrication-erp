@@ -212,13 +212,7 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.16),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
@@ -657,7 +651,7 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
       padding: EdgeInsets.fromLTRB(isWideScreen ? 20 : 14, 12, 12, 12),
       decoration: const BoxDecoration(
         color: _primary,
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+        border: Border(bottom: BorderSide(color: Color(0xFF0F172A))),
       ),
       child: Row(
         children: [
@@ -1736,7 +1730,7 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
         minimumSize: Size(0, isWideScreen ? 48 : 42),
         padding: EdgeInsets.symmetric(horizontal: isWideScreen ? 22 : 14, vertical: 11),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        elevation: 1,
+        elevation: 0,
       ),
     );
 

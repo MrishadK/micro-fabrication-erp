@@ -1,6 +1,8 @@
 // ignore_for_file: unused_result
 
 import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -703,23 +705,29 @@ class JobCardMobile extends StatelessWidget {
     final double pieceDoneQty =
         (job['piece_done_sum'] as num?)?.toDouble() ?? 0.0;
 
+    final bool useFlatBorder = !kIsWeb && Platform.isWindows;
     return Container(
       margin: margin ?? const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-          BoxShadow(
-            color: Colors.indigo.withOpacity(0.02),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: useFlatBorder
+            ? Border.all(color: const Color(0xFFE2E8F0))
+            : null,
+        boxShadow: useFlatBorder
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 15,
+                  offset: const Offset(0, 5),
+                ),
+                BoxShadow(
+                  color: Colors.indigo.withValues(alpha: 0.02),
+                  blurRadius: 5,
+                  offset: const Offset(0, 2),
+                ),
+              ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),

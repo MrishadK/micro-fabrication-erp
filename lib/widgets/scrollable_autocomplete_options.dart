@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -209,7 +211,7 @@ class _ScrollableAutocompleteOptionsState<T extends Object>
     );
 
     return Material(
-      elevation: 8,
+      elevation: (!kIsWeb && Platform.isWindows) ? 0 : 6,
       color: Colors.white,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -122,9 +121,20 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
 
   @override
   Widget build(BuildContext context) {
-    final jobsAsync = ref.watch(activeJobsProvider);
-    final allJobs = jobsAsync.valueOrNull ?? const <Map<String, dynamic>>[];
-    final counts = computeNeutralQueueCounts(allJobs);
+    final bool needsJobs = _showQueueSummary || _submittedBillQuery.isNotEmpty;
+    final List<Map<String, dynamic>> allJobs = needsJobs
+        ? (ref.watch(activeJobsProvider).valueOrNull ??
+            const <Map<String, dynamic>>[])
+        : const <Map<String, dynamic>>[];
+    final counts = needsJobs
+        ? computeNeutralQueueCounts(allJobs)
+        : const {
+            'queued': 0,
+            'ongoing': 0,
+            'ready': 0,
+            'done': 0,
+            'active': 0,
+          };
 
     final now = DateTime.now();
     final isDesktop = MediaQuery.of(context).size.width >= 900;
@@ -298,7 +308,10 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
     );
   }
 
-  Widget _buildCollapsibleQueueSection(Map<String, int> counts, bool isDesktop) {
+  Widget _buildCollapsibleQueueSection(
+    Map<String, int> counts,
+    bool isDesktop,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -355,7 +368,10 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
     );
   }
 
-  Widget _buildBillLookupCard(List<Map<String, dynamic>> allJobs, bool isDesktop) {
+  Widget _buildBillLookupCard(
+    List<Map<String, dynamic>> allJobs,
+    bool isDesktop,
+  ) {
     final cleanSubmitted = _submittedBillQuery.startsWith('#')
         ? _submittedBillQuery.substring(1).trim()
         : _submittedBillQuery.trim();
@@ -373,180 +389,193 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: const [
-              Icon(Icons.receipt_long_rounded, color: _primaryColor, size: 19),
-              SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  'Quick Bill # Lookup (Single Order Only)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF0F172A),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: const [
+                Icon(
+                  Icons.receipt_long_rounded,
+                  color: _primaryColor,
+                  size: 19,
+                ),
+                SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Quick Bill # Lookup (Single Order Only)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F172A),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Enter an exact Bill # to view just that customer\'s order without exposing the rest of the list.',
-            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _billCtrl,
-                  onSubmitted: (_) => _runBillLookup(),
-                  onChanged: (v) {
-                    if (v.trim().isEmpty && _submittedBillQuery.isNotEmpty) {
-                      setState(() => _submittedBillQuery = '');
-                    } else {
-                      setState(() {});
-                    }
-                  },
-                  style: const TextStyle(fontSize: 13.5, color: Colors.black87),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'Enter exact Bill # (e.g. 12)',
-                    hintStyle: TextStyle(color: Colors.grey[500], fontSize: 13),
-                    prefixIcon: const Icon(
-                      Icons.tag_rounded,
-                      size: 18,
-                      color: Color(0xFF64748B),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Enter an exact Bill # to view just that customer\'s order without exposing the rest of the list.',
+              style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _billCtrl,
+                    onSubmitted: (_) => _runBillLookup(),
+                    onChanged: (v) {
+                      if (v.trim().isEmpty && _submittedBillQuery.isNotEmpty) {
+                        setState(() => _submittedBillQuery = '');
+                      } else {
+                        setState(() {});
+                      }
+                    },
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: Colors.black87,
                     ),
-                    suffixIcon: _billCtrl.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(
-                              Icons.clear_rounded,
-                              size: 18,
-                              color: Colors.grey,
-                            ),
-                            tooltip: 'Clear Bill Lookup',
-                            onPressed: _clearBillLookup,
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 11,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: _primaryColor,
-                        width: 1.5,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Enter exact Bill # (e.g. 12)',
+                      hintStyle: TextStyle(
+                        color: Colors.grey[500],
+                        fontSize: 13,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.tag_rounded,
+                        size: 18,
+                        color: Color(0xFF64748B),
+                      ),
+                      suffixIcon: _billCtrl.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(
+                                Icons.clear_rounded,
+                                size: 18,
+                                color: Colors.grey,
+                              ),
+                              tooltip: 'Clear Bill Lookup',
+                              onPressed: _clearBillLookup,
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 11,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: _primaryColor,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              ElevatedButton.icon(
-                onPressed: _runBillLookup,
-                icon: const Icon(Icons.search_rounded, size: 17),
-                label: Text(
-                  isDesktop ? 'Find Bill' : 'Find',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primaryColor,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isDesktop ? 16 : 12,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (cleanSubmitted.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            if (matchedJob != null) ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Showing Bill #$cleanSubmitted',
+                const SizedBox(width: 10),
+                ElevatedButton.icon(
+                  onPressed: _runBillLookup,
+                  icon: const Icon(Icons.search_rounded, size: 17),
+                  label: Text(
+                    isDesktop ? 'Find Bill' : 'Find',
                     style: const TextStyle(
-                      fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: _primaryColor,
+                      fontSize: 13,
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: _clearBillLookup,
-                    icon: const Icon(Icons.visibility_off_outlined, size: 15),
-                    label: const Text(
-                      'Hide Result',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryColor,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? 16 : 12,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: JobCardMobile(
-                  job: matchedJob,
-                  ref: ref,
-                  margin: EdgeInsets.zero,
                 ),
-              ),
-            ] else
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
+              ],
+            ),
+            if (cleanSubmitted.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              if (matchedJob != null) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Icon(
-                      Icons.search_off_rounded,
-                      size: 18,
-                      color: Color(0xFF64748B),
+                    Text(
+                      'Showing Bill #$cleanSubmitted',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _primaryColor,
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'No job found matching exact Bill #$cleanSubmitted.',
-                        style: const TextStyle(
+                    TextButton.icon(
+                      onPressed: _clearBillLookup,
+                      icon: const Icon(Icons.visibility_off_outlined, size: 15),
+                      label: const Text(
+                        'Hide Result',
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF475569),
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: JobCardMobile(
+                    job: matchedJob,
+                    ref: ref,
+                    margin: EdgeInsets.zero,
+                  ),
+                ),
+              ] else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.search_off_rounded,
+                        size: 18,
+                        color: Color(0xFF64748B),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'No job found matching exact Bill #$cleanSubmitted.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ],
-        ],
         ),
       ),
     );
@@ -713,90 +742,86 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Expanded(
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.fact_check_outlined,
-                      color: _primaryColor,
-                      size: 20,
-                    ),
-                    SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'Daily Counter Checklist',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.fact_check_outlined,
+                        color: _primaryColor,
+                        size: 20,
+                      ),
+                      SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Daily Counter Checklist',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0E7FF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '$completedCount / ${_checklist.length}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: _primaryColor,
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0E7FF),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '$completedCount / ${_checklist.length}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: _primaryColor,
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Divider(height: 1),
+            const SizedBox(height: 6),
+            for (int i = 0; i < _checklist.length; i++)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: _primaryColor,
+                value: _checklist[i].done,
+                onChanged: (val) =>
+                    setState(() => _checklist[i].done = val ?? false),
+                title: Text(
+                  _checklist[i].title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: _checklist[i].done
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF334155),
+                    decoration: _checklist[i].done
+                        ? TextDecoration.lineThrough
+                        : TextDecoration.none,
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          const Divider(height: 1),
-          const SizedBox(height: 6),
-          for (int i = 0; i < _checklist.length; i++)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              controlAffinity: ListTileControlAffinity.leading,
-              activeColor: _primaryColor,
-              value: _checklist[i].done,
-              onChanged: (val) =>
-                  setState(() => _checklist[i].done = val ?? false),
-              title: Text(
-                _checklist[i].title,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: _checklist[i].done
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF334155),
-                  decoration: _checklist[i].done
-                      ? TextDecoration.lineThrough
-                      : TextDecoration.none,
-                ),
-              ),
-            ),
-        ],
+          ],
         ),
       ),
     );
   }
 
   Widget _buildSystemStatusCard(bool isDriveConnected) {
-    final shortcutLabel = (Platform.isWindows || Platform.isLinux)
-        ? 'Press Ctrl + H anytime to hide or show Active Jobs.'
-        : 'Tap the Shield icon on Active Jobs anytime to cover the list.';
-
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -848,27 +873,6 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
               color: const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.keyboard_outlined,
-                  size: 16,
-                  color: Color(0xFF475569),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    shortcutLabel,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF475569),
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
         ],

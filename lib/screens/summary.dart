@@ -221,11 +221,20 @@ class _SummaryViewState extends State<SummaryView> {
         _totalWages += (w['amount'] as num?)?.toDouble() ?? 0.0;
       }
 
-      // 3. FETCH JOBS CREATED IN THIS PERIOD
+      // 3. FETCH JOBS CREATED IN THIS PERIOD + BATCH PAYMENT TOTALS
       var jobs = await db.rawQuery(
         "SELECT * FROM jobs WHERE created_at >= ? AND created_at <= ? ORDER BY created_at DESC",
         [sDate, eDate],
       );
+      final payTotalsRows = await db.rawQuery(
+        "SELECT job_id, COALESCE(SUM(amount), 0) as total FROM payments GROUP BY job_id",
+      );
+      final Map<int, double> paidByJobId = {
+        for (final r in payTotalsRows)
+          if (r['job_id'] != null)
+            (r['job_id'] as num).toInt():
+                (r['total'] as num?)?.toDouble() ?? 0.0,
+      };
 
       _grossBilled = 0.0;
       _netBilled = 0.0;
@@ -300,12 +309,7 @@ class _SummaryViewState extends State<SummaryView> {
         }
 
         // Calculate exact due: Net Cost - (Ledger Payments + Job Advance)
-        var payRes = await db.rawQuery(
-          "SELECT SUM(amount) as total FROM payments WHERE job_id = ?",
-          [jobId],
-        );
-        double paidFromLedger =
-            (payRes.first['total'] as num?)?.toDouble() ?? 0.0;
+        double paidFromLedger = paidByJobId[jobId] ?? 0.0;
         double totalPaidForJob = paidFromLedger + advancePaid;
         double due = netJobCost - totalPaidForJob;
 
@@ -587,10 +591,11 @@ class _SummaryViewState extends State<SummaryView> {
                             // 🔥 1. BILLING & REVENUE CARD 🔥
                             _buildSectionTitle("1. BILLING & REVENUE"),
                         Card(
-                          elevation: 2,
+                          elevation: 0,
                           color: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
+                            side: const BorderSide(color: Color(0xFFE2E8F0)),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(20),
@@ -635,10 +640,11 @@ class _SummaryViewState extends State<SummaryView> {
                         // 🔥 2. ACTUAL CASH FLOW CARD 🔥
                         _buildSectionTitle("2. ACTUAL CASH FLOW (IN HAND)"),
                         Card(
-                          elevation: 2,
+                          elevation: 0,
                           color: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
+                            side: const BorderSide(color: Color(0xFFE2E8F0)),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(20),
@@ -883,10 +889,13 @@ class _SummaryViewState extends State<SummaryView> {
     );
 
     return Card(
-      elevation: 1,
+      elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
       color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),

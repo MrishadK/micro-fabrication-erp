@@ -1216,24 +1216,83 @@ class DatabaseHelper {
       where: "tasks != '[]' AND tasks IS NOT NULL",
     );
 
+    // Pre-decode and index all piece tasks once in O(tasks) instead of
+    // re-parsing JSON inside the per-job loop O(jobs * attRows).
+    final Map<int, List<({Map<String, dynamic> task, String? date})>> byJobId =
+        {};
+    final Map<String, List<({Map<String, dynamic> task, String? date})>>
+        byBillKey = {};
+
+    for (final attRow in attRows) {
+      final taskDate = attRow['date']?.toString();
+      try {
+        final decoded = jsonDecode(attRow['tasks'] as String);
+        if (decoded is! List) continue;
+        for (final rawTask in decoded) {
+          if (rawTask is! Map) continue;
+          final mapTask = Map<String, dynamic>.from(rawTask);
+          final qty = (mapTask['qty'] as num?)?.toDouble() ?? 0.0;
+          if (qty <= 0) continue;
+
+          final tJobId = (mapTask['job_id'] as num?)?.toInt();
+          if (tJobId != null) {
+            byJobId
+                .putIfAbsent(tJobId, () => [])
+                .add((task: mapTask, date: taskDate));
+          } else {
+            final pageKey =
+                (mapTask['page_no'] ?? '').toString().trim().toLowerCase();
+            if (pageKey.isNotEmpty) {
+              byBillKey
+                  .putIfAbsent(pageKey, () => [])
+                  .add((task: mapTask, date: taskDate));
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
     return rows.map((row) {
       final mutable = Map<String, dynamic>.from(row);
       double total = 0.0;
-      for (final attRow in attRows) {
-        final taskDate = attRow['date']?.toString();
-        try {
-          final decoded = jsonDecode(attRow['tasks'] as String);
-          if (decoded is! List) continue;
-          for (final task in decoded) {
-            if (task is! Map) continue;
-            final mapTask = Map<String, dynamic>.from(task);
-            if (taskMatchesJob(mapTask, mutable, taskDate: taskDate)) {
-              final qty = (mapTask['qty'] as num?)?.toDouble() ?? 0.0;
-              if (qty > 0) total += qty;
+
+      final jobId = (mutable['id'] as num?)?.toInt();
+      if (jobId != null) {
+        final idMatches = byJobId[jobId];
+        if (idMatches != null) {
+          for (final entry in idMatches) {
+            total += (entry.task['qty'] as num).toDouble();
+          }
+        }
+      }
+
+      final billKey =
+          (mutable['bill_no'] ?? '').toString().trim().toLowerCase();
+      final idKey = jobId != null
+          ? jobId.toString()
+          : (mutable['id'] ?? '').toString().trim().toLowerCase();
+
+      if (billKey.isNotEmpty) {
+        final candidates = byBillKey[billKey];
+        if (candidates != null) {
+          for (final entry in candidates) {
+            if (taskMatchesJob(entry.task, mutable, taskDate: entry.date)) {
+              total += (entry.task['qty'] as num).toDouble();
             }
           }
-        } catch (_) {}
+        }
       }
+      if (idKey.isNotEmpty && idKey != billKey) {
+        final idCandidates = byBillKey[idKey];
+        if (idCandidates != null) {
+          for (final entry in idCandidates) {
+            if (taskMatchesJob(entry.task, mutable, taskDate: entry.date)) {
+              total += (entry.task['qty'] as num).toDouble();
+            }
+          }
+        }
+      }
+
       mutable['piece_done_sum'] = total;
       return mutable;
     }).toList();
