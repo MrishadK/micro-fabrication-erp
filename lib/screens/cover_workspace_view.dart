@@ -85,6 +85,7 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
 
   final TextEditingController _billCtrl = TextEditingController();
   String _submittedBillQuery = '';
+  bool _showQueueSummary = false;
 
   final List<_ChecklistItem> _checklist = [
     _ChecklistItem('Review incoming raw material measurements', false),
@@ -263,10 +264,8 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
                       _buildBillLookupCard(allJobs, isDesktop),
                       const SizedBox(height: 20),
 
-                      // 3. NEUTRAL FLOOR QUEUE SUMMARY (COUNTS ONLY)
-                      _sectionLabel('WORKSHOP FLOOR QUEUE (SUMMARY COUNTS)'),
-                      const SizedBox(height: 10),
-                      _buildQueueGrid(counts, isDesktop),
+                      // 3. COLLAPSIBLE FLOOR QUEUE SUMMARY (HIDDEN BY DEFAULT)
+                      _buildCollapsibleQueueSection(counts, isDesktop),
                       const SizedBox(height: 22),
 
                       // 3. DAILY CHECKLIST + SYSTEM READINESS
@@ -299,15 +298,60 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
     );
   }
 
-  Widget _sectionLabel(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.bold,
-        color: Color(0xFF64748B),
-        letterSpacing: 1.0,
-      ),
+  Widget _buildCollapsibleQueueSection(Map<String, int> counts, bool isDesktop) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: Color(0xFFE2E8F0)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() => _showQueueSummary = !_showQueueSummary),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.layers_outlined,
+                    size: 18,
+                    color: _primaryColor,
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'WORKSHOP FLOOR QUEUE (SUMMARY COUNTS)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF475569),
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    _showQueueSummary
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: _primaryColor,
+                    size: 22,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_showQueueSummary) ...[
+          const SizedBox(height: 10),
+          _buildQueueGrid(counts, isDesktop),
+        ],
+      ],
     );
   }
 

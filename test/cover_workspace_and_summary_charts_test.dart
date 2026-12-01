@@ -220,7 +220,13 @@ void main() {
         expect(find.textContaining('45000'), findsNothing);
         expect(find.textContaining('₹'), findsNothing);
 
-        // Aggregate queue counts visible
+        // Aggregate queue counts are hidden by default until user taps drop arrow
+        expect(find.text('Active Orders'), findsNothing);
+        expect(find.text('WORKSHOP FLOOR QUEUE (SUMMARY COUNTS)'), findsOneWidget);
+
+        await tester.tap(find.text('WORKSHOP FLOOR QUEUE (SUMMARY COUNTS)'));
+        await tester.pumpAndSettle();
+
         expect(find.text('Active Orders'), findsOneWidget);
         expect(find.text('2'), findsOneWidget);
 
