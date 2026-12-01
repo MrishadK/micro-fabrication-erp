@@ -548,97 +548,105 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
   }
 
   Widget _buildTaskNameField(bool excludeWinSemantics) {
-    return Autocomplete<Map<String, dynamic>>(
-      textEditingController: _nameCtrl,
-      focusNode: _nameFocus,
-      optionsBuilder: (value) {
-        if (!_nameFocus.hasFocus) {
-          return const Iterable<Map<String, dynamic>>.empty();
-        }
-        return DatabaseHelper.filterPieceTaskCatalog(
-          widget.taskCatalog,
-          value.text,
-        );
-      },
-      displayStringForOption: (option) => option['name'].toString(),
-      optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
-      onSelected: _applyTaskSuggestion,
-      optionsViewBuilder: (optCtx, onSelected, options) {
-        final box = _nameFocus.context?.findRenderObject() as RenderBox?;
-        final fieldWidth = (box != null && box.hasSize)
-            ? box.size.width
-            : 360.0;
-        return ExcludeSemantics(
-          excluding: excludeWinSemantics,
-          child: ScrollableAutocompleteOptions<Map<String, dynamic>>(
-            options: options,
-            onSelected: onSelected,
-            preferredWidth: fieldWidth,
-            maxHeight: 180,
-            itemBuilder: (itemCtx, option) {
-              final name = option['name'].toString();
-              final rateStr = DatabaseHelper.formatPieceRate(
-                (option['rate'] as num).toDouble(),
-              );
-              return Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF0F172A),
+    return AutocompleteKeyboardScope(
+      builder: (scopeCtx, isOpen) => Autocomplete<Map<String, dynamic>>(
+        textEditingController: _nameCtrl,
+        focusNode: _nameFocus,
+        optionsBuilder: (value) {
+          if (!_nameFocus.hasFocus) {
+            return const Iterable<Map<String, dynamic>>.empty();
+          }
+          return DatabaseHelper.filterPieceTaskCatalog(
+            widget.taskCatalog,
+            value.text,
+          );
+        },
+        displayStringForOption: (option) => option['name'].toString(),
+        optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
+        onSelected: _applyTaskSuggestion,
+        optionsViewBuilder: (optCtx, onSelected, options) {
+          final box = _nameFocus.context?.findRenderObject() as RenderBox?;
+          final fieldWidth = (box != null && box.hasSize)
+              ? box.size.width
+              : 360.0;
+          return ExcludeSemantics(
+            excluding: excludeWinSemantics,
+            child: ScrollableAutocompleteOptions<Map<String, dynamic>>(
+              options: options,
+              onSelected: onSelected,
+              preferredWidth: fieldWidth,
+              maxHeight: 180,
+              isOpenNotifier: isOpen,
+              itemBuilder: (itemCtx, option) {
+                final name = option['name'].toString();
+                final rateStr = DatabaseHelper.formatPieceRate(
+                  (option['rate'] as num).toDouble(),
+                );
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEEF2FF),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '₹$rateStr / pc',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: widget.primaryColor,
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEEF2FF),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '₹$rateStr / pc',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: widget.primaryColor,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        );
-      },
-      fieldViewBuilder: (fieldCtx, controller, focusNode, onFieldSubmitted) {
-        return TextField(
-          controller: controller,
-          focusNode: focusNode,
-          decoration: const InputDecoration(
-            labelText: 'Task Name',
-            hintText: 'e.g. Welding, Grinding...',
-            prefixIcon: Icon(Icons.work_outline),
-            border: OutlineInputBorder(),
-          ),
-          onChanged: _handleTaskNameChanged,
-          onSubmitted: (_) => onFieldSubmitted(),
-        );
-      },
+                    ],
+                  ),
+                );
+              },
+            ),
+          );
+        },
+        fieldViewBuilder: (fieldCtx, controller, focusNode, onFieldSubmitted) {
+          return AutocompleteKeyboardTarget(
+            focusNode: focusNode,
+            onFieldSubmitted: onFieldSubmitted,
+            isOptionsOpen: isOpen,
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              decoration: const InputDecoration(
+                labelText: 'Task Name',
+                hintText: 'e.g. Welding, Grinding...',
+                prefixIcon: Icon(Icons.work_outline),
+                border: OutlineInputBorder(),
+              ),
+              onChanged: _handleTaskNameChanged,
+              onSubmitted: (_) => onFieldSubmitted(),
+            ),
+          );
+        },
+      ),
     );
   }
 

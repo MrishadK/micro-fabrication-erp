@@ -757,74 +757,82 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
     TextInputType? keyboardType,
     TextCapitalization textCapitalization = TextCapitalization.none,
   }) {
-    return Autocomplete<Map<String, dynamic>>(
-      textEditingController: controller,
-      focusNode: focusNode,
-      optionsBuilder: (v) async {
-        if (!focusNode.hasFocus || v.text.trim().isEmpty) {
-          return const Iterable<Map<String, dynamic>>.empty();
-        }
-        return await searchFn(v.text);
-      },
-      displayStringForOption: primaryTextBuilder,
-      optionsViewOpenDirection: OptionsViewOpenDirection.down,
-      onSelected: _applyClientSelection,
-      optionsViewBuilder: (context, onSelected, options) {
-        final box = focusNode.context?.findRenderObject() as RenderBox?;
-        final fieldWidth = (box != null && box.hasSize)
-            ? math.min(300.0, box.size.width)
-            : 260.0;
-        return ScrollableAutocompleteOptions<Map<String, dynamic>>(
-          options: options,
-          onSelected: onSelected,
-          preferredWidth: fieldWidth,
-          maxHeight: 190,
-          itemBuilder: (ctx, option) {
-            final primary = primaryTextBuilder(option);
-            final secondary = secondaryPartsBuilder(option)
-                .where((part) => part.isNotEmpty)
-                .join(' • ');
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    primary,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  if (secondary.isNotEmpty)
+    return AutocompleteKeyboardScope(
+      builder: (scopeCtx, isOpen) => Autocomplete<Map<String, dynamic>>(
+        textEditingController: controller,
+        focusNode: focusNode,
+        optionsBuilder: (v) async {
+          if (!focusNode.hasFocus || v.text.trim().isEmpty) {
+            return const Iterable<Map<String, dynamic>>.empty();
+          }
+          return await searchFn(v.text);
+        },
+        displayStringForOption: primaryTextBuilder,
+        optionsViewOpenDirection: OptionsViewOpenDirection.down,
+        onSelected: _applyClientSelection,
+        optionsViewBuilder: (context, onSelected, options) {
+          final box = focusNode.context?.findRenderObject() as RenderBox?;
+          final fieldWidth = (box != null && box.hasSize)
+              ? math.min(300.0, box.size.width)
+              : 260.0;
+          return ScrollableAutocompleteOptions<Map<String, dynamic>>(
+            options: options,
+            onSelected: onSelected,
+            preferredWidth: fieldWidth,
+            maxHeight: 190,
+            isOpenNotifier: isOpen,
+            itemBuilder: (ctx, option) {
+              final primary = primaryTextBuilder(option);
+              final secondary = secondaryPartsBuilder(option)
+                  .where((part) => part.isNotEmpty)
+                  .join(' • ');
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      secondary,
-                      maxLines: 2,
+                      primary,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-      fieldViewBuilder: (ctx, ctrl, focus, onEdit) {
-        return SizedBox(
-          height: 44,
-          child: TextFormField(
-            controller: ctrl,
+                    if (secondary.isNotEmpty)
+                      Text(
+                        secondary,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                      ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+        fieldViewBuilder: (ctx, ctrl, focus, onEdit) {
+          return AutocompleteKeyboardTarget(
             focusNode: focus,
-            style: const TextStyle(fontSize: 13.5),
-            keyboardType: keyboardType,
-            textCapitalization: textCapitalization,
-            decoration: _inputDec(hintText, icon: icon),
-            onFieldSubmitted: (_) => onEdit(),
-          ),
-        );
-      },
+            onFieldSubmitted: onEdit,
+            isOptionsOpen: isOpen,
+            child: SizedBox(
+              height: 44,
+              child: TextFormField(
+                controller: ctrl,
+                focusNode: focus,
+                style: const TextStyle(fontSize: 13.5),
+                keyboardType: keyboardType,
+                textCapitalization: textCapitalization,
+                decoration: _inputDec(hintText, icon: icon),
+                onFieldSubmitted: (_) => onEdit(),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1064,57 +1072,67 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
   }
 
   Widget _buildMaterialNameAutocomplete(int index, bool isWideScreen) {
-    return Autocomplete<String>(
+    return AutocompleteKeyboardScope(
       key: ValueKey("mat_ac_${_materials[index]['id']}"),
-      initialValue: TextEditingValue(text: _materials[index]['name'] ?? ''),
-      optionsBuilder: (v) => v.text.isEmpty
-          ? const Iterable.empty()
-          : _knownItems.where((o) => o.toLowerCase().contains(v.text.toLowerCase())),
-      optionsViewOpenDirection: isWideScreen
-          ? OptionsViewOpenDirection.mostSpace
-          : OptionsViewOpenDirection.up,
-      onSelected: (s) => setState(() => _materials[index]['name'] = s),
-      optionsViewBuilder: (context, onSelected, options) {
-        return ScrollableAutocompleteOptions<String>(
-          options: options,
-          onSelected: onSelected,
-          preferredWidth: isWideScreen ? 340 : null,
-          maxHeight: 190,
-          itemBuilder: (ctx, option) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Text(
-              option,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF1E293B),
+      builder: (scopeCtx, isOpen) => Autocomplete<String>(
+        initialValue: TextEditingValue(text: _materials[index]['name'] ?? ''),
+        optionsBuilder: (v) => v.text.isEmpty
+            ? const Iterable.empty()
+            : _knownItems
+                .where((o) => o.toLowerCase().contains(v.text.toLowerCase())),
+        optionsViewOpenDirection: isWideScreen
+            ? OptionsViewOpenDirection.mostSpace
+            : OptionsViewOpenDirection.up,
+        onSelected: (s) => setState(() => _materials[index]['name'] = s),
+        optionsViewBuilder: (context, onSelected, options) {
+          return ScrollableAutocompleteOptions<String>(
+            options: options,
+            onSelected: onSelected,
+            preferredWidth: isWideScreen ? 340 : null,
+            maxHeight: 190,
+            isOpenNotifier: isOpen,
+            itemBuilder: (ctx, option) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Text(
+                option,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF1E293B),
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-        );
-      },
-      fieldViewBuilder: (ctx, ctrl, focus, submit) {
-        if (!focus.hasFocus && ctrl.text != (_materials[index]['name'] ?? '')) {
-          ctrl.text = _materials[index]['name'] ?? '';
-        }
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 42),
-          child: TextFormField(
-            controller: ctrl,
+          );
+        },
+        fieldViewBuilder: (ctx, ctrl, focus, submit) {
+          if (!focus.hasFocus && ctrl.text != (_materials[index]['name'] ?? '')) {
+            ctrl.text = _materials[index]['name'] ?? '';
+          }
+          return AutocompleteKeyboardTarget(
             focusNode: focus,
-            minLines: 1,
-            maxLines: 2,
-            keyboardType: TextInputType.text,
-            textInputAction: TextInputAction.next,
-            style: const TextStyle(fontSize: 13),
-            textCapitalization: TextCapitalization.words,
-            decoration: _miniFieldDec("e.g. Iron Pipe 2\""),
-            onChanged: (v) => _materials[index]['name'] = v,
-          ),
-        );
-      },
+            onFieldSubmitted: submit,
+            isOptionsOpen: isOpen,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 42),
+              child: TextFormField(
+                controller: ctrl,
+                focusNode: focus,
+                minLines: 1,
+                maxLines: 2,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.next,
+                style: const TextStyle(fontSize: 13),
+                textCapitalization: TextCapitalization.words,
+                decoration: _miniFieldDec("e.g. Iron Pipe 2\""),
+                onChanged: (v) => _materials[index]['name'] = v,
+                onFieldSubmitted: (_) => submit(),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1307,99 +1325,109 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
   }
 
   Widget _buildProductNameAutocomplete(int index, bool isWideScreen) {
-    return Autocomplete<String>(
+    return AutocompleteKeyboardScope(
       key: ValueKey("prod_ac_${_products[index]['id']}"),
-      initialValue: TextEditingValue(text: _products[index]['name'] ?? ''),
-      optionsBuilder: (v) => v.text.isEmpty
-          ? const Iterable.empty()
-          : _knownItems.where((o) => o.toLowerCase().contains(v.text.toLowerCase())),
-      optionsViewOpenDirection: isWideScreen
-          ? OptionsViewOpenDirection.mostSpace
-          : OptionsViewOpenDirection.up,
-      onSelected: (s) {
-        setState(() {
-          _products[index]['name'] = s;
-          if (_historicalRates.containsKey(s)) {
-            _products[index]['rate'] = _historicalRates[s];
-            _calculateTotal();
-          }
-        });
-      },
-      optionsViewBuilder: (context, onSelected, options) {
-        return ScrollableAutocompleteOptions<String>(
-          options: options,
-          onSelected: onSelected,
-          preferredWidth: isWideScreen ? 340 : null,
-          maxHeight: 190,
-          itemBuilder: (ctx, option) {
-            final rate = _historicalRates[option];
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      option,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF1E293B),
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (rate != null && rate > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
+      builder: (scopeCtx, isOpen) => Autocomplete<String>(
+        initialValue: TextEditingValue(text: _products[index]['name'] ?? ''),
+        optionsBuilder: (v) => v.text.isEmpty
+            ? const Iterable.empty()
+            : _knownItems
+                .where((o) => o.toLowerCase().contains(v.text.toLowerCase())),
+        optionsViewOpenDirection: isWideScreen
+            ? OptionsViewOpenDirection.mostSpace
+            : OptionsViewOpenDirection.up,
+        onSelected: (s) {
+          setState(() {
+            _products[index]['name'] = s;
+            if (_historicalRates.containsKey(s)) {
+              _products[index]['rate'] = _historicalRates[s];
+              _calculateTotal();
+            }
+          });
+        },
+        optionsViewBuilder: (context, onSelected, options) {
+          return ScrollableAutocompleteOptions<String>(
+            options: options,
+            onSelected: onSelected,
+            preferredWidth: isWideScreen ? 340 : null,
+            maxHeight: 190,
+            isOpenNotifier: isOpen,
+            itemBuilder: (ctx, option) {
+              final rate = _historicalRates[option];
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
                       child: Text(
-                        "₹${rate.toStringAsFixed(0)}",
+                        option,
                         style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1D4ED8),
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF1E293B),
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (rate != null && rate > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(
+                          "₹${rate.toStringAsFixed(0)}",
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1D4ED8),
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-      fieldViewBuilder: (ctx, ctrl, focus, submit) {
-        if (!focus.hasFocus && ctrl.text != (_products[index]['name'] ?? '')) {
-          ctrl.text = _products[index]['name'] ?? '';
-        }
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 42),
-          child: TextFormField(
-            controller: ctrl,
-            focusNode: focus,
-            minLines: 1,
-            maxLines: 2,
-            keyboardType: TextInputType.text,
-            textInputAction: TextInputAction.next,
-            style: const TextStyle(fontSize: 13),
-            textCapitalization: TextCapitalization.words,
-            decoration: _miniFieldDec("e.g. Window Grill"),
-            onChanged: (v) {
-              _products[index]['name'] = v;
-              final matched = _historicalRates.keys.firstWhere(
-                (k) => k.toLowerCase() == v.trim().toLowerCase(),
-                orElse: () => "",
+                  ],
+                ),
               );
-              if (matched.isNotEmpty) {
-                setState(() {
-                  _products[index]['rate'] = _historicalRates[matched];
-                  _calculateTotal();
-                });
-              }
             },
-          ),
-        );
-      },
+          );
+        },
+        fieldViewBuilder: (ctx, ctrl, focus, submit) {
+          if (!focus.hasFocus && ctrl.text != (_products[index]['name'] ?? '')) {
+            ctrl.text = _products[index]['name'] ?? '';
+          }
+          return AutocompleteKeyboardTarget(
+            focusNode: focus,
+            onFieldSubmitted: submit,
+            isOptionsOpen: isOpen,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 42),
+              child: TextFormField(
+                controller: ctrl,
+                focusNode: focus,
+                minLines: 1,
+                maxLines: 2,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.next,
+                style: const TextStyle(fontSize: 13),
+                textCapitalization: TextCapitalization.words,
+                decoration: _miniFieldDec("e.g. Window Grill"),
+                onFieldSubmitted: (_) => submit(),
+                onChanged: (v) {
+                  _products[index]['name'] = v;
+                  final matched = _historicalRates.keys.firstWhere(
+                    (k) => k.toLowerCase() == v.trim().toLowerCase(),
+                    orElse: () => "",
+                  );
+                  if (matched.isNotEmpty) {
+                    setState(() {
+                      _products[index]['rate'] = _historicalRates[matched];
+                      _calculateTotal();
+                    });
+                  }
+                },
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 

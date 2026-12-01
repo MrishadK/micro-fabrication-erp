@@ -921,54 +921,64 @@ class _EditJobDialogState extends State<EditJobDialog> {
         children: [
           Expanded(
             flex: 4,
-            child: Autocomplete<String>(
-              optionsBuilder: (v) => v.text.isEmpty
-                  ? const Iterable.empty()
-                  : _knownItems.where(
-                      (o) => o.toLowerCase().contains(v.text.toLowerCase()),
-                    ),
-              onSelected: (s) => setState(() => _inputItems[index]['name'] = s),
-              optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
-              optionsViewBuilder: (context, onSelected, options) {
-                return ScrollableAutocompleteOptions<String>(
-                  options: options,
-                  onSelected: onSelected,
-                  preferredWidth: 280,
-                  maxHeight: 220,
-                  itemBuilder: (ctx, option) => Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Text(
-                      option,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.black87,
+            child: AutocompleteKeyboardScope(
+              builder: (scopeCtx, isOpen) => Autocomplete<String>(
+                optionsBuilder: (v) => v.text.isEmpty
+                    ? const Iterable.empty()
+                    : _knownItems.where(
+                        (o) => o.toLowerCase().contains(v.text.toLowerCase()),
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                onSelected: (s) =>
+                    setState(() => _inputItems[index]['name'] = s),
+                optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
+                optionsViewBuilder: (context, onSelected, options) {
+                  return ScrollableAutocompleteOptions<String>(
+                    options: options,
+                    onSelected: onSelected,
+                    preferredWidth: 280,
+                    maxHeight: 220,
+                    isOpenNotifier: isOpen,
+                    itemBuilder: (ctx, option) => Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Text(
+                        option,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                );
-              },
-              fieldViewBuilder: (ctx, ctrl, focus, submit) {
-                if (!focus.hasFocus &&
-                    ctrl.text != (_inputItems[index]['name'] ?? '')) {
-                  ctrl.text = _inputItems[index]['name'] ?? '';
-                }
-                return TextFormField(
-                  controller: ctrl,
-                  focusNode: focus,
-                  minLines: 1,
-                  maxLines: 2,
-                  keyboardType: TextInputType.text,
-                  textInputAction: TextInputAction.next,
-                  decoration: _itemInputDec("Material Name", Colors.orange),
-                  onChanged: (v) => _inputItems[index]['name'] = v,
-                );
-              },
+                  );
+                },
+                fieldViewBuilder: (ctx, ctrl, focus, submit) {
+                  if (!focus.hasFocus &&
+                      ctrl.text != (_inputItems[index]['name'] ?? '')) {
+                    ctrl.text = _inputItems[index]['name'] ?? '';
+                  }
+                  return AutocompleteKeyboardTarget(
+                    focusNode: focus,
+                    onFieldSubmitted: submit,
+                    isOptionsOpen: isOpen,
+                    child: TextFormField(
+                      controller: ctrl,
+                      focusNode: focus,
+                      minLines: 1,
+                      maxLines: 2,
+                      keyboardType: TextInputType.text,
+                      textInputAction: TextInputAction.next,
+                      decoration: _itemInputDec("Material Name", Colors.orange),
+                      onChanged: (v) => _inputItems[index]['name'] = v,
+                      onFieldSubmitted: (_) => submit(),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -1036,62 +1046,72 @@ class _EditJobDialogState extends State<EditJobDialog> {
             children: [
               Expanded(
                 flex: 4,
-                child: Autocomplete<String>(
-                  optionsBuilder: (v) => v.text.isEmpty
-                      ? const Iterable.empty()
-                      : _knownItems.where(
-                          (o) => o.toLowerCase().contains(v.text.toLowerCase()),
-                        ),
-                  onSelected: (s) {
-                    setState(() {
-                      _outputItems[index]['name'] = s;
-                      if (_historicalRates.containsKey(s)) {
-                        _outputItems[index]['rate'] = _historicalRates[s];
-                        _calculateTotal();
-                      }
-                    });
-                  },
-                  optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
-                  optionsViewBuilder: (context, onSelected, options) {
-                    return ScrollableAutocompleteOptions<String>(
-                      options: options,
-                      onSelected: onSelected,
-                      preferredWidth: 280,
-                      maxHeight: 220,
-                      itemBuilder: (ctx, option) => Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Text(
-                          option,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.black87,
+                child: AutocompleteKeyboardScope(
+                  builder: (scopeCtx, isOpen) => Autocomplete<String>(
+                    optionsBuilder: (v) => v.text.isEmpty
+                        ? const Iterable.empty()
+                        : _knownItems.where(
+                            (o) =>
+                                o.toLowerCase().contains(v.text.toLowerCase()),
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                    onSelected: (s) {
+                      setState(() {
+                        _outputItems[index]['name'] = s;
+                        if (_historicalRates.containsKey(s)) {
+                          _outputItems[index]['rate'] = _historicalRates[s];
+                          _calculateTotal();
+                        }
+                      });
+                    },
+                    optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
+                    optionsViewBuilder: (context, onSelected, options) {
+                      return ScrollableAutocompleteOptions<String>(
+                        options: options,
+                        onSelected: onSelected,
+                        preferredWidth: 280,
+                        maxHeight: 220,
+                        isOpenNotifier: isOpen,
+                        itemBuilder: (ctx, option) => Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Text(
+                            option,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.black87,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                  fieldViewBuilder: (ctx, ctrl, focus, submit) {
-                    if (!focus.hasFocus &&
-                        ctrl.text != (_outputItems[index]['name'] ?? '')) {
-                      ctrl.text = _outputItems[index]['name'] ?? '';
-                    }
-                    return TextFormField(
-                      controller: ctrl,
-                      focusNode: focus,
-                      minLines: 1,
-                      maxLines: 2,
-                      keyboardType: TextInputType.text,
-                      textInputAction: TextInputAction.next,
-                      decoration: _itemInputDec("Product Name", Colors.blue),
-                      onChanged: (v) => _outputItems[index]['name'] = v,
-                    );
-                  },
+                      );
+                    },
+                    fieldViewBuilder: (ctx, ctrl, focus, submit) {
+                      if (!focus.hasFocus &&
+                          ctrl.text != (_outputItems[index]['name'] ?? '')) {
+                        ctrl.text = _outputItems[index]['name'] ?? '';
+                      }
+                      return AutocompleteKeyboardTarget(
+                        focusNode: focus,
+                        onFieldSubmitted: submit,
+                        isOptionsOpen: isOpen,
+                        child: TextFormField(
+                          controller: ctrl,
+                          focusNode: focus,
+                          minLines: 1,
+                          maxLines: 2,
+                          keyboardType: TextInputType.text,
+                          textInputAction: TextInputAction.next,
+                          decoration: _itemInputDec("Product Name", Colors.blue),
+                          onChanged: (v) => _outputItems[index]['name'] = v,
+                          onFieldSubmitted: (_) => submit(),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

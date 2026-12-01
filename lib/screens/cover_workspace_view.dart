@@ -172,14 +172,14 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
                           mainAxisSize: MainAxisSize.min,
                           children: const [
                             Icon(
-                              Icons.shield_outlined,
+                              Icons.precision_manufacturing_outlined,
                               size: 14,
-                              color: Colors.greenAccent,
+                              color: Colors.amberAccent,
                             ),
                             SizedBox(width: 6),
                             Flexible(
                               child: Text(
-                                'WORKSPACE OVERVIEW • PRIVACY COVER',
+                                'WORKSHOP OVERVIEW',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -765,11 +765,11 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
         children: [
           const Row(
             children: [
-              Icon(Icons.verified_user_outlined, color: _primaryColor, size: 20),
+              Icon(Icons.cloud_sync_outlined, color: _primaryColor, size: 20),
               SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'Privacy & Readiness',
+                  'Workshop & Sync Status',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -782,14 +782,6 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
             ],
           ),
           const SizedBox(height: 14),
-          _statusPill(
-            icon: Icons.visibility_off_outlined,
-            color: const Color(0xFF16A34A),
-            title: 'Client & Price Details Hidden',
-            subtitle:
-                'No customer names or billing amounts shown on landing screen.',
-          ),
-          const SizedBox(height: 10),
           _statusPill(
             icon: isDriveConnected
                 ? Icons.cloud_done_outlined

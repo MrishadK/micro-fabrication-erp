@@ -209,7 +209,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('WORKSPACE OVERVIEW • PRIVACY COVER'), findsOneWidget);
+        expect(find.text('WORKSHOP OVERVIEW'), findsOneWidget);
+        expect(find.text('Client & Price Details Hidden'), findsNothing);
         expect(find.text('Daily Counter Checklist'), findsOneWidget);
 
         // Zero sensitive data exposed
