@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:micro/widgets/job_card_mobile.dart';
 import 'package:micro/widgets/responsive_two_column_list.dart';
 
 void main() {
@@ -52,4 +54,75 @@ void main() {
     expect(pos1.dy, greaterThan(pos0.dy));
     expect(pos1.dx, equals(pos0.dx));
   });
+
+  testWidgets('ResponsiveTwoColumnList stretchRowHeight matches uneven JobCardMobile heights', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final jobs = [
+      <String, dynamic>{
+        'id': 1,
+        'bill_no': '3',
+        'client_name': 'Client Three',
+        'status': 'Nothing',
+        'total_cost': 10000.0,
+        'target_qty': 40,
+        'delivered_sum': 0,
+        'piece_done_sum': 0.0,
+        'piece_done_by_task': const [],
+        'created_at': '2026-11-30T10:00:00.000',
+      },
+      <String, dynamic>{
+        'id': 2,
+        'bill_no': '2',
+        'client_name': 'Client Two',
+        'status': 'Nothing',
+        'total_cost': 2000.0,
+        'target_qty': 10,
+        'delivered_sum': 0,
+        'piece_done_sum': 20.0,
+        'piece_done_by_task': const [
+          {'name': 'gas welding', 'qty': 15.0},
+          {'name': 'gas', 'qty': 5.0},
+        ],
+        'created_at': '2026-11-30T10:00:00.000',
+      },
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: ResponsiveTwoColumnList(
+              itemCount: jobs.length,
+              twoColumns: true,
+              stretchRowHeight: true,
+              itemBuilder: (ctx, i) => JobCardMobile(
+                job: jobs[i],
+                ref: _FakeWidgetRef(),
+                margin: EdgeInsets.zero,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final cards = find.byType(JobCardMobile);
+    expect(cards, findsNWidgets(2));
+    final rect0 = tester.getRect(cards.at(0));
+    final rect1 = tester.getRect(cards.at(1));
+    expect(rect0.height, equals(rect1.height));
+  });
+}
+
+class _FakeWidgetRef implements WidgetRef {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
