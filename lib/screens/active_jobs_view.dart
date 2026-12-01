@@ -584,7 +584,7 @@ class _ActiveJobsViewState extends ConsumerState<ActiveJobsView> {
                       onRefresh: () async => ref.refresh(activeJobsProvider),
                       child: ResponsiveTwoColumnList(
                         twoColumns: isDesktop,
-                        stretchRowHeight: false,
+                        independentColumns: true,
                         padding: isDesktop
                             ? const EdgeInsets.fromLTRB(14, 10, 14, 16)
                             : const EdgeInsets.only(top: 10, bottom: 90),

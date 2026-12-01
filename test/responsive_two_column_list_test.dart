@@ -91,6 +91,18 @@ void main() {
         ],
         'created_at': '2026-11-30T10:00:00.000',
       },
+      <String, dynamic>{
+        'id': 3,
+        'bill_no': '1',
+        'client_name': 'Client One',
+        'status': 'Nothing',
+        'total_cost': 3600.0,
+        'target_qty': 15,
+        'delivered_sum': 0,
+        'piece_done_sum': 0.0,
+        'piece_done_by_task': const [],
+        'created_at': '2026-11-30T10:00:00.000',
+      },
     ];
 
     await tester.pumpWidget(
@@ -100,7 +112,7 @@ void main() {
             body: ResponsiveTwoColumnList(
               itemCount: jobs.length,
               twoColumns: true,
-              stretchRowHeight: false,
+              independentColumns: true,
               itemBuilder: (ctx, i) => JobCardMobile(
                 job: jobs[i],
                 ref: _FakeWidgetRef(),
@@ -115,15 +127,18 @@ void main() {
 
     final cards = find.byType(JobCardMobile);
     final initialHeight0 = tester.getRect(cards.at(0)).height;
+    final initialTop2 = tester.getTopLeft(cards.at(2)).dy;
 
-    // Expanding the second card must not stretch the sibling card
-    await tester.tap(find.text('Client Two'));
+    // Expanding the right-column card must not stretch or push left-column cards
+    await tester.tap(find.byIcon(Icons.expand_more).at(1));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
     final rect0After = tester.getRect(cards.at(0));
     final rect1After = tester.getRect(cards.at(1));
+    final top2After = tester.getTopLeft(cards.at(2)).dy;
     expect(rect0After.height, equals(initialHeight0));
+    expect(top2After, equals(initialTop2));
     expect(rect1After.height, greaterThan(rect0After.height));
   });
 }
