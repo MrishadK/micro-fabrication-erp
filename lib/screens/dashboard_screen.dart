@@ -296,12 +296,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   bool _handleGlobalKeyEvent(KeyEvent event) {
     if (!mounted || event is! KeyDownEvent) return false;
-    if (event.logicalKey != LogicalKeyboardKey.keyH) return false;
-    if (!HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isAltPressed ||
-        HardwareKeyboard.instance.isMetaPressed) {
+    final bool isHKey =
+        event.logicalKey == LogicalKeyboardKey.keyH ||
+        event.physicalKey == PhysicalKeyboardKey.keyH;
+    if (!isHKey) return false;
+
+    final kb = HardwareKeyboard.instance;
+    final bool ctrlPressed =
+        kb.isControlPressed ||
+        kb.physicalKeysPressed.contains(PhysicalKeyboardKey.controlLeft) ||
+        kb.physicalKeysPressed.contains(PhysicalKeyboardKey.controlRight);
+    final bool altOrMeta =
+        kb.isAltPressed ||
+        kb.isMetaPressed ||
+        kb.physicalKeysPressed.contains(PhysicalKeyboardKey.altLeft) ||
+        kb.physicalKeysPressed.contains(PhysicalKeyboardKey.altRight);
+    if (!ctrlPressed || altOrMeta) {
       return false;
     }
+
     final route = ModalRoute.of(context);
     if (route != null && !route.isCurrent) return false;
     if (!ref.read(coverWorkspaceSupportedProvider)) return false;
