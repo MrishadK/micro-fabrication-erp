@@ -3,7 +3,7 @@
 ; Full Code Obfuscation & Secure Release
 
 #define MyAppName "MICRO Manager"
-#define MyAppVersion "0.2.4"
+#define MyAppVersion "0.2.5"
 #define MyAppPublisher "MICRO Fabrication ERP"
 #define MyAppExeName "micro.exe"
 
@@ -53,7 +53,7 @@ PrivilegesRequired=admin
 DisableProgramGroupPage=yes
 
 ; Windows Explorer File Metadata & Properties (Publishable Signature Info)
-VersionInfoVersion=0.2.4.0
+VersionInfoVersion=0.2.5.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Setup & Updater
 VersionInfoProductName={#MyAppName}
