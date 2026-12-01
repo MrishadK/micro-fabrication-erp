@@ -686,15 +686,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           _buildStartupBanner(),
                           // Active View Canvas
                           Expanded(
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              transitionBuilder: _buildPageTransition,
-                              child: KeyedSubtree(
-                                key: pageKey,
-                                child: pages[navIndex],
-                              ),
+                            child: KeyedSubtree(
+                              key: pageKey,
+                              child: pages[navIndex],
                             ),
                           ),
                         ],
@@ -714,15 +708,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   children: [
                     _buildStartupBanner(),
                     Expanded(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: _buildPageTransition,
-                        child: KeyedSubtree(
-                          key: pageKey,
-                          child: pages[navIndex],
-                        ),
+                      child: KeyedSubtree(
+                        key: pageKey,
+                        child: pages[navIndex],
                       ),
                     ),
                   ],
@@ -1135,25 +1123,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildPageTransition(Widget child, Animation<double> animation) {
-    final offsetAnim = Tween<Offset>(
-      begin: const Offset(0.02, 0.0),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
-    // Skip full-window FadeTransition saveLayer on Windows to reduce 32MB VRAM pressure
-    if (Platform.isWindows) {
-      return SlideTransition(position: offsetAnim, child: child);
-    }
-    final fadeAnim = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-    );
-    return FadeTransition(
-      opacity: fadeAnim,
-      child: SlideTransition(position: offsetAnim, child: child),
     );
   }
 }
