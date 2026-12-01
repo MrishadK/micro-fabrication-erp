@@ -4,7 +4,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../providers.dart';
 import '../services/google_drive_service.dart';
+import '../widgets/job_card_mobile.dart';
 import '../widgets/receipt_form.dart';
+
+/// Looks up a single job by exact Bill # (or fallback ID if bill_no is blank).
+/// Never matches partial substrings or client names so nearby bystanders cannot
+/// see unrelated customer orders.
+Map<String, dynamic>? findJobByExactBill(
+  List<Map<String, dynamic>> jobs,
+  String rawQuery,
+) {
+  String clean = rawQuery.trim();
+  if (clean.startsWith('#')) {
+    clean = clean.substring(1).trim();
+  }
+  if (clean.isEmpty) return null;
+  final needle = clean.toLowerCase();
+
+  for (final job in jobs) {
+    final billNo = (job['bill_no'] ?? '').toString().trim();
+    if (billNo.isNotEmpty && billNo.toLowerCase() == needle) {
+      return job;
+    }
+  }
+  for (final job in jobs) {
+    final billNo = (job['bill_no'] ?? '').toString().trim();
+    if (billNo.isEmpty && (job['id'] ?? '').toString().trim() == clean) {
+      return job;
+    }
+  }
+  return null;
+}
 
 /// Pure helper returning aggregate non-sensitive job queue counts by status.
 Map<String, int> computeNeutralQueueCounts(List<Map<String, dynamic>> jobs) {
@@ -53,12 +83,30 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
   static const Color _primaryColor = Color(0xFF1A237E);
   static const Color _accentOrange = Color(0xFFFF6D00);
 
+  final TextEditingController _billCtrl = TextEditingController();
+  String _submittedBillQuery = '';
+
   final List<_ChecklistItem> _checklist = [
     _ChecklistItem('Review incoming raw material measurements', false),
     _ChecklistItem('Update ongoing floor production status', false),
     _ChecklistItem('Verify dispatch challans before delivery', false),
     _ChecklistItem('Run daily Google Drive database backup', false),
   ];
+
+  @override
+  void dispose() {
+    _billCtrl.dispose();
+    super.dispose();
+  }
+
+  void _runBillLookup() {
+    setState(() => _submittedBillQuery = _billCtrl.text.trim());
+  }
+
+  void _clearBillLookup() {
+    _billCtrl.clear();
+    setState(() => _submittedBillQuery = '');
+  }
 
   String _greeting(DateTime now) {
     final hour = now.hour;
@@ -74,16 +122,8 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
   @override
   Widget build(BuildContext context) {
     final jobsAsync = ref.watch(activeJobsProvider);
-    final counts = jobsAsync.maybeWhen(
-      data: computeNeutralQueueCounts,
-      orElse: () => const {
-        'queued': 0,
-        'ongoing': 0,
-        'ready': 0,
-        'done': 0,
-        'active': 0,
-      },
-    );
+    final allJobs = jobsAsync.valueOrNull ?? const <Map<String, dynamic>>[];
+    final counts = computeNeutralQueueCounts(allJobs);
 
     final now = DateTime.now();
     final isDesktop = MediaQuery.of(context).size.width >= 900;
@@ -217,9 +257,13 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
                     children: [
                       // 1. QUICK COUNTER ACTIONS
                       _buildQuickActionsRow(context, isDesktop),
+                      const SizedBox(height: 18),
+
+                      // 2. DISCREET EXACT BILL # LOOKUP
+                      _buildBillLookupCard(allJobs, isDesktop),
                       const SizedBox(height: 20),
 
-                      // 2. NEUTRAL FLOOR QUEUE SUMMARY (COUNTS ONLY)
+                      // 3. NEUTRAL FLOOR QUEUE SUMMARY (COUNTS ONLY)
                       _sectionLabel('WORKSHOP FLOOR QUEUE (SUMMARY COUNTS)'),
                       const SizedBox(height: 10),
                       _buildQueueGrid(counts, isDesktop),
@@ -263,6 +307,203 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
         fontWeight: FontWeight.bold,
         color: Color(0xFF64748B),
         letterSpacing: 1.0,
+      ),
+    );
+  }
+
+  Widget _buildBillLookupCard(List<Map<String, dynamic>> allJobs, bool isDesktop) {
+    final cleanSubmitted = _submittedBillQuery.startsWith('#')
+        ? _submittedBillQuery.substring(1).trim()
+        : _submittedBillQuery.trim();
+    final matchedJob = cleanSubmitted.isNotEmpty
+        ? findJobByExactBill(allJobs, cleanSubmitted)
+        : null;
+
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(Icons.receipt_long_rounded, color: _primaryColor, size: 19),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Quick Bill # Lookup (Single Order Only)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Enter an exact Bill # to view just that customer\'s order without exposing the rest of the list.',
+            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _billCtrl,
+                  onSubmitted: (_) => _runBillLookup(),
+                  onChanged: (v) {
+                    if (v.trim().isEmpty && _submittedBillQuery.isNotEmpty) {
+                      setState(() => _submittedBillQuery = '');
+                    } else {
+                      setState(() {});
+                    }
+                  },
+                  style: const TextStyle(fontSize: 13.5, color: Colors.black87),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Enter exact Bill # (e.g. 12)',
+                    hintStyle: TextStyle(color: Colors.grey[500], fontSize: 13),
+                    prefixIcon: const Icon(
+                      Icons.tag_rounded,
+                      size: 18,
+                      color: Color(0xFF64748B),
+                    ),
+                    suffixIcon: _billCtrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(
+                              Icons.clear_rounded,
+                              size: 18,
+                              color: Colors.grey,
+                            ),
+                            tooltip: 'Clear Bill Lookup',
+                            onPressed: _clearBillLookup,
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: _primaryColor,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              ElevatedButton.icon(
+                onPressed: _runBillLookup,
+                icon: const Icon(Icons.search_rounded, size: 17),
+                label: Text(
+                  isDesktop ? 'Find Bill' : 'Find',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _primaryColor,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isDesktop ? 16 : 12,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (cleanSubmitted.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            if (matchedJob != null) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Showing Bill #$cleanSubmitted',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _primaryColor,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _clearBillLookup,
+                    icon: const Icon(Icons.visibility_off_outlined, size: 15),
+                    label: const Text(
+                      'Hide Result',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: JobCardMobile(
+                  job: matchedJob,
+                  ref: ref,
+                  margin: EdgeInsets.zero,
+                ),
+              ),
+            ] else
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.search_off_rounded,
+                      size: 18,
+                      color: Color(0xFF64748B),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'No job found matching exact Bill #$cleanSubmitted.',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+        ),
       ),
     );
   }
@@ -509,7 +750,7 @@ class _CoverWorkspaceViewState extends ConsumerState<CoverWorkspaceView> {
 
   Widget _buildSystemStatusCard(bool isDriveConnected) {
     final shortcutLabel = (Platform.isWindows || Platform.isLinux)
-        ? 'Press Ctrl + H anytime to cover active jobs immediately.'
+        ? 'Press Ctrl + H anytime to hide or show Active Jobs.'
         : 'Tap the Shield icon on Active Jobs anytime to cover the list.';
 
     return Container(

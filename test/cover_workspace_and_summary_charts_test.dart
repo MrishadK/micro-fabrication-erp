@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:micro/providers.dart';
 import 'package:micro/screens/cover_workspace_view.dart';
+import 'package:micro/screens/dashboard_screen.dart';
 import 'package:micro/widgets/summary_charts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('Neutral Cover Workspace', () {
@@ -23,6 +26,145 @@ void main() {
       expect(counts['done'], 1);
       expect(counts['active'], 4);
     });
+
+    test('findJobByExactBill matches only exact bill_no or fallback id', () {
+      final jobs = [
+        {'id': 1, 'bill_no': '88', 'client_name': 'Confidential Steel'},
+        {'id': 2, 'bill_no': '880', 'client_name': 'Other Co'},
+        {'id': 9, 'bill_no': '', 'client_name': 'No Bill Co'},
+      ];
+
+      expect(findJobByExactBill(jobs, '88')?['client_name'], 'Confidential Steel');
+      expect(findJobByExactBill(jobs, ' #88 ')?['client_name'], 'Confidential Steel');
+      expect(findJobByExactBill(jobs, '8'), isNull); // Never partial matches
+      expect(findJobByExactBill(jobs, 'Confidential'), isNull); // Never matches client
+      expect(findJobByExactBill(jobs, '9')?['client_name'], 'No Bill Co');
+      expect(findJobByExactBill(jobs, ''), isNull);
+    });
+
+    testWidgets(
+      'CoverWorkspaceView bill search reveals only matching bill and Hide Result conceals it',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final container = ProviderContainer(
+          overrides: [
+            activeJobsProvider.overrideWith(
+              (ref) async => [
+                {
+                  'id': 10,
+                  'bill_no': '88',
+                  'client_name': 'Confidential Steel Works',
+                  'client_phone': '9999988888',
+                  'total_cost': 45000,
+                  'target_qty': 10,
+                  'delivered_sum': 0,
+                  'paid_sum': 0,
+                  'piece_done_sum': 0.0,
+                  'created_at': '2026-12-01T10:00:00',
+                  'status': 'Ongoing',
+                },
+                {
+                  'id': 11,
+                  'bill_no': '89',
+                  'client_name': 'Private Builders',
+                  'total_cost': 12000,
+                  'target_qty': 5,
+                  'delivered_sum': 0,
+                  'paid_sum': 0,
+                  'piece_done_sum': 0.0,
+                  'created_at': '2026-12-01T11:00:00',
+                  'status': 'Ready',
+                },
+              ],
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: CoverWorkspaceView(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Search exact bill #88
+        await tester.enterText(find.byType(TextField), '#88');
+        await tester.tap(find.text('Find Bill'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Confidential Steel Works'), findsOneWidget);
+        expect(find.textContaining('Private Builders'), findsNothing);
+
+        // Hide Result clears single job card
+        await tester.tap(find.text('Hide Result'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Confidential Steel Works'), findsNothing);
+        expect(find.textContaining('Private Builders'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Ctrl + H toggles between CoverWorkspaceView and ActiveJobsView',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        SharedPreferences.setMockInitialValues({'cover_workspace_on_startup': true});
+        final container = ProviderContainer(
+          overrides: [
+            activeJobsProvider.overrideWith((ref) async => const []),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: const TextScaler.linear(0.7),
+                ),
+                child: child!,
+              ),
+              home: const DashboardScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(container.read(coverWorkspaceVisibleProvider), isTrue);
+
+        // Press Ctrl + H -> shows Active Jobs
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.keyH);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.keyH);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+
+        expect(container.read(coverWorkspaceVisibleProvider), isFalse);
+
+        // Press Ctrl + H again -> hides back to Cover Workspace
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.keyH);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.keyH);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+
+        expect(container.read(coverWorkspaceVisibleProvider), isTrue);
+      },
+    );
 
     testWidgets(
       'CoverWorkspaceView hides sensitive client names/amounts and reveals Active Jobs on tap',

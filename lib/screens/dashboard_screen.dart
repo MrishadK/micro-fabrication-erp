@@ -404,6 +404,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     ref.read(navIndexProvider.notifier).state = 0;
   }
 
+  void _toggleCoverWorkspace() {
+    final navIndex = ref.read(navIndexProvider);
+    final isCoverVisible = ref.read(coverWorkspaceVisibleProvider);
+    if (navIndex == 0 && isCoverVisible) {
+      ref.read(coverWorkspaceVisibleProvider.notifier).state = false;
+    } else {
+      _activateCoverWorkspace();
+    }
+  }
+
   Future<void> _checkForUpdates() async {
     final updater = _updater;
     if (updater == null) return;
@@ -747,7 +757,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyH, control: true):
-            _activateCoverWorkspace,
+            _toggleCoverWorkspace,
       },
       child: Focus(autofocus: true, child: scaffold),
     );
@@ -796,28 +806,34 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "MICRO",
-                      style: GoogleFonts.orbitron(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 3,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "MICRO",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.orbitron(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 3,
+                        ),
                       ),
-                    ),
-                    Text(
-                      "FABRICATION SUITE",
-                      style: GoogleFonts.montserrat(
-                        color: Colors.white.withValues(alpha: 0.6),
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.5,
+                      Text(
+                        "FABRICATION SUITE",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.montserrat(
+                          color: Colors.white.withValues(alpha: 0.6),
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.5,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -892,40 +908,48 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ),
 
-          // 4. Quick Privacy Cover Button
-          if (!(selectedIndex == 0 && isCoverVisible))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: SizedBox(
-                width: double.infinity,
-                height: 38,
-                child: OutlinedButton.icon(
-                  onPressed: _activateCoverWorkspace,
-                  icon: const Icon(
-                    Icons.shield_outlined,
-                    size: 16,
-                    color: Colors.greenAccent,
+          // 4. Quick Privacy Cover Toggle Button
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: SizedBox(
+              width: double.infinity,
+              height: 38,
+              child: OutlinedButton.icon(
+                onPressed: _toggleCoverWorkspace,
+                icon: Icon(
+                  (selectedIndex == 0 && isCoverVisible)
+                      ? Icons.visibility_rounded
+                      : Icons.shield_outlined,
+                  size: 16,
+                  color: (selectedIndex == 0 && isCoverVisible)
+                      ? Colors.lightBlueAccent
+                      : Colors.greenAccent,
+                ),
+                label: Text(
+                  (selectedIndex == 0 && isCoverVisible)
+                      ? "Show Active Jobs (Ctrl+H)"
+                      : "Cover Screen (Ctrl+H)",
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
                   ),
-                  label: const Text(
-                    "Cover Screen (Ctrl+H)",
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.08),
+                  side: BorderSide(
+                    color: ((selectedIndex == 0 && isCoverVisible)
+                            ? Colors.lightBlueAccent
+                            : Colors.greenAccent)
+                        .withValues(alpha: 0.45),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white.withValues(alpha: 0.08),
-                    side: BorderSide(
-                      color: Colors.greenAccent.withValues(alpha: 0.45),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
             ),
+          ),
 
           // 5. Bottom Google Drive Cloud Sync Status Widget
           _buildSidebarCloudWidget(),
