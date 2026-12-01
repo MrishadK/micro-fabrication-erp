@@ -237,7 +237,7 @@ class _WindowsSplashScreenState extends State<WindowsSplashScreen>
                     ),
                     const SizedBox(width: 8),
                     const Text(
-                      "v0.2.4 • Windows Desktop Edition",
+                      "v0.2.6 • Windows Desktop Edition",
                       style: TextStyle(
                         color: Color(0xFF64748B), // Slate 500
                         fontSize: 11,

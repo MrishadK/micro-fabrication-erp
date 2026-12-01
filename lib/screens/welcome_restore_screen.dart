@@ -754,7 +754,7 @@ class _WelcomeRestoreScreenState extends State<WelcomeRestoreScreen>
             children: [
               Expanded(
                 child: Text(
-                  'v0.2.4 • Developed by Rishad',
+                  'v0.2.6 • Developed by Rishad',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white.withOpacity(0.65),
