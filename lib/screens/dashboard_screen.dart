@@ -280,11 +280,34 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvent);
     if (widget.startupResult != null &&
         widget.startupResult!.hasInAppNotification) {
       _showStartupBanner = true;
     }
     _initDashboard();
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
+    super.dispose();
+  }
+
+  bool _handleGlobalKeyEvent(KeyEvent event) {
+    if (!mounted || event is! KeyDownEvent) return false;
+    if (event.logicalKey != LogicalKeyboardKey.keyH) return false;
+    if (!HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isAltPressed ||
+        HardwareKeyboard.instance.isMetaPressed) {
+      return false;
+    }
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    if (!ref.read(coverWorkspaceSupportedProvider)) return false;
+
+    _toggleCoverWorkspace();
+    return true;
   }
 
   Widget _buildStartupBanner() {
@@ -754,17 +777,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           );
 
-    if (!isCoverSupported) {
-      return scaffold;
-    }
-
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyH, control: true):
-            _toggleCoverWorkspace,
-      },
-      child: Focus(autofocus: true, child: scaffold),
-    );
+    return scaffold;
   }
 
   /// Modern Desktop Left Sidebar (Fixed 250px)
