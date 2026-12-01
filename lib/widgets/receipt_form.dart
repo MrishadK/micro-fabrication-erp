@@ -563,8 +563,8 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
           shadowColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           insetPadding: EdgeInsets.symmetric(
-            horizontal: isWideScreen ? 32 : 10,
-            vertical: isWideScreen ? 24 : 12,
+            horizontal: isWideScreen ? 32 : 8,
+            vertical: isWideScreen ? 24 : 10,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
@@ -592,9 +592,9 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
                             parent: ClampingScrollPhysics(),
                           ),
                           padding: EdgeInsets.fromLTRB(
-                            isWideScreen ? 20 : 12,
+                            isWideScreen ? 20 : 10,
                             14,
-                            isWideScreen ? 20 : 12,
+                            isWideScreen ? 20 : 10,
                             16,
                           ),
                           child: Column(
@@ -952,21 +952,17 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
     if (!isWideScreen) {
       return Column(
         children: [
-          Row(
-            children: [
-              Expanded(child: _buildClientAutocompleteField()),
-              const SizedBox(width: 8),
-              _buildDeadlinePickerButton(),
-            ],
-          ),
+          _buildClientAutocompleteField(),
           const SizedBox(height: 8),
           Row(
             children: [
               Expanded(child: _buildPhoneAutocompleteField("Phone")),
               const SizedBox(width: 8),
-              Expanded(child: _buildPlaceAutocompleteField("Place")),
+              _buildDeadlinePickerButton(),
             ],
           ),
+          const SizedBox(height: 8),
+          _buildPlaceAutocompleteField("Place"),
         ],
       );
     }
@@ -1014,16 +1010,23 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: const [
-                  Icon(Icons.inventory_2_outlined, size: 16, color: Colors.deepOrange),
-                  SizedBox(width: 6),
-                  Text(
-                    "Materials Input (Raw)",
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF9A3412)),
-                  ),
-                ],
+              Expanded(
+                child: Row(
+                  children: const [
+                    Icon(Icons.inventory_2_outlined, size: 16, color: Colors.deepOrange),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        "Materials Input (Raw)",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF9A3412)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 6),
               InkWell(
                 onTap: _addMaterial,
                 borderRadius: BorderRadius.circular(6),
@@ -1267,16 +1270,23 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: const [
-                  Icon(Icons.precision_manufacturing_outlined, size: 16, color: Color(0xFF1D4ED8)),
-                  SizedBox(width: 6),
-                  Text(
-                    "Products Output (To Make)",
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E40AF)),
-                  ),
-                ],
+              Expanded(
+                child: Row(
+                  children: const [
+                    Icon(Icons.precision_manufacturing_outlined, size: 16, color: Color(0xFF1D4ED8)),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        "Products Output (To Make)",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E40AF)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 6),
               InkWell(
                 onTap: _addProduct,
                 borderRadius: BorderRadius.circular(6),
@@ -1786,11 +1796,19 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
   InputDecoration _inputDec(String hint, {IconData? icon}) => InputDecoration(
     hintText: hint,
     hintStyle: TextStyle(fontSize: 13, color: Colors.grey.shade400),
-    prefixIcon: icon != null ? Icon(icon, size: 18, color: Colors.blueGrey) : null,
+    prefixIcon: icon != null
+        ? Padding(
+            padding: const EdgeInsets.only(left: 10, right: 6),
+            child: Icon(icon, size: 17, color: Colors.blueGrey),
+          )
+        : null,
+    prefixIconConstraints: icon != null
+        ? const BoxConstraints(minWidth: 32, minHeight: 36)
+        : null,
     isDense: true,
     filled: true,
     fillColor: Colors.white,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
       borderSide: const BorderSide(color: Color(0xFFCBD5E1)),

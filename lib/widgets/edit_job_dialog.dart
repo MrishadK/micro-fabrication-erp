@@ -781,18 +781,24 @@ class _EditJobDialogState extends State<EditJobDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final screenSize = MediaQuery.sizeOf(context);
+    final bool isCompact = screenSize.width < 600;
+
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 8 : 16,
+        vertical: isCompact ? 12 : 20,
+      ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(isCompact ? 16 : 20),
         child: Container(
-          width: 550,
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.9,
+            maxWidth: 620,
+            maxHeight: screenSize.height * (isCompact ? 0.93 : 0.9),
           ),
           child: ScaffoldMessenger(
             key: _scaffoldMessengerKey,
@@ -800,12 +806,15 @@ class _EditJobDialogState extends State<EditJobDialog> {
               backgroundColor: Colors.transparent,
               body: Column(
                 children: [
-                  _buildHeader(),
+                  _buildHeader(isCompact),
                   Expanded(
                     child: Container(
                       color: Colors.white,
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(24),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 12 : 24,
+                          vertical: isCompact ? 14 : 22,
+                        ),
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         child: Form(
@@ -815,21 +824,24 @@ class _EditJobDialogState extends State<EditJobDialog> {
                               _buildSectionCard(
                                 title: "Client Information",
                                 icon: Icons.person_outline,
-                                content: _buildClientInfo(),
+                                isCompact: isCompact,
+                                content: _buildClientInfo(isCompact),
                               ),
-                              const SizedBox(height: 20),
-                              _buildItemsEditor(),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 16),
+                              _buildItemsEditor(isCompact),
+                              const SizedBox(height: 16),
                               _buildSectionCard(
                                 title: "Job Requirements",
                                 icon: Icons.assignment_outlined,
-                                content: _buildJobDetails(),
+                                isCompact: isCompact,
+                                content: _buildJobDetails(isCompact),
                               ),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 16),
                               _buildSectionCard(
                                 title: "Financial Ledger",
                                 icon: Icons.account_balance_wallet_outlined,
-                                content: _buildFinancialLedger(),
+                                isCompact: isCompact,
+                                content: _buildFinancialLedger(isCompact),
                               ),
                             ],
                           ),
@@ -837,7 +849,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
                       ),
                     ),
                   ),
-                  _buildFooter(),
+                  _buildFooter(isCompact),
                 ],
               ),
             ),
@@ -847,7 +859,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
     );
   }
 
-  Widget _buildItemsEditor() {
+  Widget _buildItemsEditor(bool isCompact) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -856,12 +868,12 @@ class _EditJobDialogState extends State<EditJobDialog> {
           icon: Icons.download_rounded,
         ),
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.all(isCompact ? 10 : 12),
           decoration: _boxDecoration(Colors.orange[50]!, Colors.orange),
           child: Column(
             children: [
               ..._inputItems.asMap().entries.map(
-                (entry) => _buildMaterialRow(entry.key),
+                (entry) => _buildMaterialRow(entry.key, isCompact),
               ),
               _addButton(
                 "Add Material",
@@ -877,18 +889,18 @@ class _EditJobDialogState extends State<EditJobDialog> {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         _sectionHeader(
           "2. Output Products (To Make)",
           icon: Icons.upload_rounded,
         ),
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.all(isCompact ? 10 : 12),
           decoration: _boxDecoration(Colors.blue[50]!, Colors.blue),
           child: Column(
             children: [
               ..._outputItems.asMap().entries.map(
-                (entry) => _buildProductRow(entry.key),
+                (entry) => _buildProductRow(entry.key, isCompact),
               ),
               _addButton(
                 "Add Product",
@@ -910,79 +922,178 @@ class _EditJobDialogState extends State<EditJobDialog> {
     );
   }
 
-  Widget _buildMaterialRow(int index) {
+  Widget _buildMaterialNameField(int index, bool isCompact) {
+    return AutocompleteKeyboardScope(
+      builder: (scopeCtx, isOpen) => Autocomplete<String>(
+        optionsBuilder: (v) => v.text.isEmpty
+            ? const Iterable.empty()
+            : _knownItems.where(
+                (o) => o.toLowerCase().contains(v.text.toLowerCase()),
+              ),
+        onSelected: (s) => setState(() => _inputItems[index]['name'] = s),
+        optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
+        optionsViewBuilder: (context, onSelected, options) {
+          return ScrollableAutocompleteOptions<String>(
+            options: options,
+            onSelected: onSelected,
+            preferredWidth: isCompact ? null : 280,
+            maxHeight: 220,
+            isOpenNotifier: isOpen,
+            itemBuilder: (ctx, option) => Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+              child: Text(
+                option,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.black87,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          );
+        },
+        fieldViewBuilder: (ctx, ctrl, focus, submit) {
+          if (!focus.hasFocus &&
+              ctrl.text != (_inputItems[index]['name'] ?? '')) {
+            ctrl.text = _inputItems[index]['name'] ?? '';
+          }
+          return AutocompleteKeyboardTarget(
+            focusNode: focus,
+            onFieldSubmitted: submit,
+            isOptionsOpen: isOpen,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 42),
+              child: TextFormField(
+                controller: ctrl,
+                focusNode: focus,
+                minLines: 1,
+                maxLines: 2,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.next,
+                decoration: _itemInputDec("Material Name", Colors.orange),
+                onChanged: (v) => _inputItems[index]['name'] = v,
+                onFieldSubmitted: (_) => submit(),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildMaterialRow(int index, bool isCompact) {
     int totalQty = _inputItems[index]['qty'];
     int remaining = _getRemainingQty(_inputItems[index]['id'], totalQty);
+
+    final Color remColor = remaining < 0
+        ? Colors.red
+        : (remaining == 0 ? Colors.green[700]! : Colors.orange[800]!);
+
+    final Widget removeBtn = IconButton(
+      icon: Icon(Icons.remove_circle_outline, color: Colors.red[300]),
+      padding: isCompact ? EdgeInsets.zero : const EdgeInsets.all(8),
+      constraints: isCompact
+          ? const BoxConstraints(minWidth: 30, minHeight: 30)
+          : null,
+      onPressed: () => setState(() {
+        String delId = _inputItems[index]['id'];
+        for (var out in _outputItems) {
+          List links = out['linked_materials'] ?? [];
+          links.removeWhere((l) => l['id'] == delId);
+        }
+        _inputItems.removeAt(index);
+      }),
+    );
+
+    if (isCompact) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.orange.withValues(alpha: 0.28)),
+        ),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _buildMaterialNameField(index, true)),
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: removeBtn,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    initialValue: totalQty == 0 ? null : totalQty.toString(),
+                    keyboardType: TextInputType.number,
+                    decoration: _itemInputDec(
+                      "0",
+                      Colors.transparent,
+                      labelText: "Qty",
+                    ),
+                    onChanged: (v) {
+                      setState(() {
+                        _inputItems[index]['qty'] = int.tryParse(v) ?? 0;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: remaining > 0
+                          ? const Color(0xFFFFF7ED)
+                          : (remaining == 0 && totalQty > 0
+                                ? const Color(0xFFDCFCE7)
+                                : const Color(0xFFF8FAFC)),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: remaining < 0
+                            ? Colors.red.withValues(alpha: 0.4)
+                            : Colors.orange.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Text(
+                      "Rem: $remaining",
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: totalQty > 0 ? remColor : Colors.grey[600],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            flex: 4,
-            child: AutocompleteKeyboardScope(
-              builder: (scopeCtx, isOpen) => Autocomplete<String>(
-                optionsBuilder: (v) => v.text.isEmpty
-                    ? const Iterable.empty()
-                    : _knownItems.where(
-                        (o) => o.toLowerCase().contains(v.text.toLowerCase()),
-                      ),
-                onSelected: (s) =>
-                    setState(() => _inputItems[index]['name'] = s),
-                optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
-                optionsViewBuilder: (context, onSelected, options) {
-                  return ScrollableAutocompleteOptions<String>(
-                    options: options,
-                    onSelected: onSelected,
-                    preferredWidth: 280,
-                    maxHeight: 220,
-                    isOpenNotifier: isOpen,
-                    itemBuilder: (ctx, option) => Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      child: Text(
-                        option,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.black87,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  );
-                },
-                fieldViewBuilder: (ctx, ctrl, focus, submit) {
-                  if (!focus.hasFocus &&
-                      ctrl.text != (_inputItems[index]['name'] ?? '')) {
-                    ctrl.text = _inputItems[index]['name'] ?? '';
-                  }
-                  return AutocompleteKeyboardTarget(
-                    focusNode: focus,
-                    onFieldSubmitted: submit,
-                    isOptionsOpen: isOpen,
-                    child: TextFormField(
-                      controller: ctrl,
-                      focusNode: focus,
-                      minLines: 1,
-                      maxLines: 2,
-                      keyboardType: TextInputType.text,
-                      textInputAction: TextInputAction.next,
-                      decoration: _itemInputDec("Material Name", Colors.orange),
-                      onChanged: (v) => _inputItems[index]['name'] = v,
-                      onFieldSubmitted: (_) => submit(),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
+          Expanded(flex: 4, child: _buildMaterialNameField(index, false)),
           const SizedBox(width: 8),
-
           Expanded(
             flex: 2,
             child: Column(
@@ -1006,164 +1117,163 @@ class _EditJobDialogState extends State<EditJobDialog> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: remaining < 0
-                            ? Colors.red
-                            : (remaining == 0
-                                  ? Colors.green
-                                  : Colors.orange[800]),
+                        color: remColor,
                       ),
                     ),
                   ),
               ],
             ),
           ),
-          IconButton(
-            icon: Icon(Icons.remove_circle_outline, color: Colors.red[300]),
-            onPressed: () => setState(() {
-              String delId = _inputItems[index]['id'];
-              for (var out in _outputItems) {
-                List links = out['linked_materials'] ?? [];
-                links.removeWhere((l) => l['id'] == delId);
-              }
-              _inputItems.removeAt(index);
-            }),
-          ),
+          removeBtn,
         ],
       ),
     );
   }
 
-  Widget _buildProductRow(int index) {
+  Widget _buildProductNameField(int index, bool isCompact) {
+    return AutocompleteKeyboardScope(
+      builder: (scopeCtx, isOpen) => Autocomplete<String>(
+        optionsBuilder: (v) => v.text.isEmpty
+            ? const Iterable.empty()
+            : _knownItems.where(
+                (o) => o.toLowerCase().contains(v.text.toLowerCase()),
+              ),
+        onSelected: (s) {
+          setState(() {
+            _outputItems[index]['name'] = s;
+            if (_historicalRates.containsKey(s)) {
+              _outputItems[index]['rate'] = _historicalRates[s];
+              _calculateTotal();
+            }
+          });
+        },
+        optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
+        optionsViewBuilder: (context, onSelected, options) {
+          return ScrollableAutocompleteOptions<String>(
+            options: options,
+            onSelected: onSelected,
+            preferredWidth: isCompact ? null : 280,
+            maxHeight: 220,
+            isOpenNotifier: isOpen,
+            itemBuilder: (ctx, option) => Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+              child: Text(
+                option,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.black87,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          );
+        },
+        fieldViewBuilder: (ctx, ctrl, focus, submit) {
+          if (!focus.hasFocus &&
+              ctrl.text != (_outputItems[index]['name'] ?? '')) {
+            ctrl.text = _outputItems[index]['name'] ?? '';
+          }
+          return AutocompleteKeyboardTarget(
+            focusNode: focus,
+            onFieldSubmitted: submit,
+            isOptionsOpen: isOpen,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 42),
+              child: TextFormField(
+                controller: ctrl,
+                focusNode: focus,
+                minLines: 1,
+                maxLines: 2,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.next,
+                decoration: _itemInputDec("Product Name", Colors.blue),
+                onChanged: (v) => _outputItems[index]['name'] = v,
+                onFieldSubmitted: (_) => submit(),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildProductRow(int index, bool isCompact) {
     final List links = _outputItems[index]['linked_materials'] ?? [];
     final linkedCount = links.length;
     final isLinked = linkedCount > 0;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
+    final int qty = (_outputItems[index]['qty'] as num?)?.toInt() ?? 0;
+    final double rate = (_outputItems[index]['rate'] as num?)?.toDouble() ?? 0.0;
+    final double rowSubtotal = qty * rate;
+
+    final Widget qtyField = TextFormField(
+      initialValue: qty == 0 ? null : qty.toString(),
+      keyboardType: TextInputType.number,
+      decoration: _itemInputDec(
+        isCompact ? "0" : "Qty",
+        Colors.transparent,
+        labelText: isCompact ? "Qty" : null,
+      ),
+      onChanged: (v) {
+        setState(() {
+          _outputItems[index]['qty'] = int.tryParse(v) ?? 0;
+          _calculateTotal();
+        });
+      },
+    );
+
+    final Widget rateField = TextFormField(
+      key: ValueKey(
+        "rate_${_outputItems[index]['id']}_${_outputItems[index]['name']}",
+      ),
+      initialValue:
+          _outputItems[index]['rate'] == 0.0 ||
+              _outputItems[index]['rate'] == null
+          ? null
+          : _outputItems[index]['rate'].toString(),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: _itemInputDec(
+        isCompact ? "0.0" : "Rate",
+        Colors.transparent,
+        labelText: isCompact ? "Rate (₹)" : null,
+        prefixText: isCompact ? "₹ " : null,
+      ),
+      onChanged: (v) {
+        setState(() {
+          _outputItems[index]['rate'] = double.tryParse(v) ?? 0.0;
+          _calculateTotal();
+        });
+      },
+    );
+
+    final Widget removeBtn = IconButton(
+      icon: Icon(Icons.remove_circle_outline, color: Colors.red[300]),
+      padding: isCompact ? EdgeInsets.zero : const EdgeInsets.all(8),
+      constraints: isCompact
+          ? const BoxConstraints(minWidth: 30, minHeight: 30)
+          : null,
+      onPressed: () => setState(() {
+        _outputItems.removeAt(index);
+        _calculateTotal();
+      }),
+    );
+
+    final Widget linkRow = Padding(
+      padding: EdgeInsets.only(top: isCompact ? 8 : 6, left: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Expanded(
-                flex: 4,
-                child: AutocompleteKeyboardScope(
-                  builder: (scopeCtx, isOpen) => Autocomplete<String>(
-                    optionsBuilder: (v) => v.text.isEmpty
-                        ? const Iterable.empty()
-                        : _knownItems.where(
-                            (o) =>
-                                o.toLowerCase().contains(v.text.toLowerCase()),
-                          ),
-                    onSelected: (s) {
-                      setState(() {
-                        _outputItems[index]['name'] = s;
-                        if (_historicalRates.containsKey(s)) {
-                          _outputItems[index]['rate'] = _historicalRates[s];
-                          _calculateTotal();
-                        }
-                      });
-                    },
-                    optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
-                    optionsViewBuilder: (context, onSelected, options) {
-                      return ScrollableAutocompleteOptions<String>(
-                        options: options,
-                        onSelected: onSelected,
-                        preferredWidth: 280,
-                        maxHeight: 220,
-                        isOpenNotifier: isOpen,
-                        itemBuilder: (ctx, option) => Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          child: Text(
-                            option,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.black87,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      );
-                    },
-                    fieldViewBuilder: (ctx, ctrl, focus, submit) {
-                      if (!focus.hasFocus &&
-                          ctrl.text != (_outputItems[index]['name'] ?? '')) {
-                        ctrl.text = _outputItems[index]['name'] ?? '';
-                      }
-                      return AutocompleteKeyboardTarget(
-                        focusNode: focus,
-                        onFieldSubmitted: submit,
-                        isOptionsOpen: isOpen,
-                        child: TextFormField(
-                          controller: ctrl,
-                          focusNode: focus,
-                          minLines: 1,
-                          maxLines: 2,
-                          keyboardType: TextInputType.text,
-                          textInputAction: TextInputAction.next,
-                          decoration: _itemInputDec("Product Name", Colors.blue),
-                          onChanged: (v) => _outputItems[index]['name'] = v,
-                          onFieldSubmitted: (_) => submit(),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: TextFormField(
-                  initialValue: _outputItems[index]['qty'] == 0
-                      ? null
-                      : _outputItems[index]['qty'].toString(),
-                  keyboardType: TextInputType.number,
-                  decoration: _itemInputDec("Qty", Colors.transparent),
-                  onChanged: (v) {
-                    _outputItems[index]['qty'] = int.tryParse(v) ?? 0;
-                    _calculateTotal();
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: TextFormField(
-                  key: ValueKey(
-                    "rate_${_outputItems[index]['id']}_${_outputItems[index]['name']}",
-                  ),
-                  initialValue:
-                      _outputItems[index]['rate'] == 0.0 ||
-                          _outputItems[index]['rate'] == null
-                      ? null
-                      : _outputItems[index]['rate'].toString(),
-                  keyboardType: TextInputType.number,
-                  decoration: _itemInputDec("Rate", Colors.transparent),
-                  onChanged: (v) {
-                    _outputItems[index]['rate'] = double.tryParse(v) ?? 0.0;
-                    _calculateTotal();
-                  },
-                ),
-              ),
-              IconButton(
-                icon: Icon(Icons.remove_circle_outline, color: Colors.red[300]),
-                onPressed: () => setState(() {
-                  _outputItems.removeAt(index);
-                  _calculateTotal();
-                }),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 4, left: 4),
+          Flexible(
             child: InkWell(
               onTap: () => _openLinkDialog(index),
               borderRadius: BorderRadius.circular(8),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Transform.rotate(
                     angle: 1.57,
@@ -1173,33 +1283,36 @@ class _EditJobDialogState extends State<EditJobDialog> {
                       color: isLinked ? primaryColor : Colors.grey,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isLinked
-                          ? primaryColor.withOpacity(0.1)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: isLinked
-                            ? primaryColor
-                            : Colors.grey.withOpacity(0.3),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
                       ),
-                    ),
-                    child: Text(
-                      isLinked
-                          ? "Uses $linkedCount materials"
-                          : "Link used materials...",
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isLinked
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: isLinked ? primaryColor : Colors.grey[600],
+                      decoration: BoxDecoration(
+                        color: isLinked
+                            ? primaryColor.withValues(alpha: 0.1)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: isLinked
+                              ? primaryColor
+                              : Colors.grey.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        isLinked
+                            ? "Uses $linkedCount materials"
+                            : "Link used materials...",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              isLinked ? FontWeight.bold : FontWeight.normal,
+                          color: isLinked ? primaryColor : Colors.grey[600],
+                        ),
                       ),
                     ),
                   ),
@@ -1207,30 +1320,112 @@ class _EditJobDialogState extends State<EditJobDialog> {
               ),
             ),
           ),
+          if (isCompact && rowSubtotal > 0) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDCFCE7),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                "= ₹${rowSubtotal.toStringAsFixed(0)}",
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF166534),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (isCompact) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.blue.withValues(alpha: 0.28)),
+        ),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _buildProductNameField(index, true)),
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: removeBtn,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: qtyField),
+                const SizedBox(width: 8),
+                Expanded(child: rateField),
+              ],
+            ),
+            linkRow,
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 4, child: _buildProductNameField(index, false)),
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: qtyField),
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: rateField),
+              removeBtn,
+            ],
+          ),
+          linkRow,
         ],
       ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(bool isCompact) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 20,
+        vertical: isCompact ? 14 : 18,
+      ),
       decoration: BoxDecoration(color: primaryColor),
       child: Row(
         children: [
-          const Icon(Icons.edit_note, color: Colors.white, size: 28),
-          const SizedBox(width: 12),
-          Text(
-            "Editing Bill #${widget.job['bill_no'] ?? widget.job['id']}",
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+          const Icon(Icons.edit_note, color: Colors.white, size: 26),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              "Editing Bill #${widget.job['bill_no'] ?? widget.job['id']}",
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-          const Spacer(),
           IconButton(
             icon: const Icon(Icons.close, color: Colors.white70),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             onPressed: () => Navigator.pop(context),
           ),
         ],
@@ -1242,12 +1437,13 @@ class _EditJobDialogState extends State<EditJobDialog> {
     required String title,
     required IconData icon,
     required Widget content,
+    required bool isCompact,
   }) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(isCompact ? 12 : 16),
       decoration: BoxDecoration(
         color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.grey[200]!),
       ),
       child: Column(
@@ -1268,14 +1464,32 @@ class _EditJobDialogState extends State<EditJobDialog> {
               ),
             ],
           ),
-          const Divider(height: 24),
+          Divider(height: isCompact ? 18 : 24),
           content,
         ],
       ),
     );
   }
 
-  Widget _buildClientInfo() {
+  Widget _buildClientInfo(bool isCompact) {
+    final phoneField = TextFormField(
+      controller: _phoneCtrl,
+      decoration: _inputDec(
+        "Phone Number",
+        Icons.phone_android_rounded,
+      ),
+      keyboardType: TextInputType.phone,
+    );
+
+    final placeField = TextFormField(
+      controller: _placeCtrl,
+      decoration: _inputDec(
+        "Place / Location",
+        Icons.location_on_rounded,
+      ),
+      textCapitalization: TextCapitalization.words,
+    );
+
     return Column(
       children: [
         TextFormField(
@@ -1284,33 +1498,20 @@ class _EditJobDialogState extends State<EditJobDialog> {
           validator: (v) => v!.isEmpty ? "Enter name" : null,
           textCapitalization: TextCapitalization.words,
         ),
-        const SizedBox(height: 15),
-        Row(
-          children: [
-            Expanded(
-              child: TextFormField(
-                controller: _phoneCtrl,
-                decoration: _inputDec(
-                  "Phone Number",
-                  Icons.phone_android_rounded,
-                ),
-                keyboardType: TextInputType.phone,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextFormField(
-                controller: _placeCtrl,
-                decoration: _inputDec(
-                  "Place / Location",
-                  Icons.location_on_rounded,
-                ),
-                textCapitalization: TextCapitalization.words,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 15),
+        const SizedBox(height: 12),
+        if (isCompact) ...[
+          phoneField,
+          const SizedBox(height: 12),
+          placeField,
+        ] else
+          Row(
+            children: [
+              Expanded(child: phoneField),
+              const SizedBox(width: 12),
+              Expanded(child: placeField),
+            ],
+          ),
+        const SizedBox(height: 12),
         TextFormField(
           controller: _billNoCtrl,
           decoration: _inputDec("Bill Number", Icons.tag_rounded),
@@ -1319,7 +1520,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
     );
   }
 
-  Widget _buildJobDetails() {
+  Widget _buildJobDetails(bool isCompact) {
     return Column(
       children: [
         TextFormField(
@@ -1337,7 +1538,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
               ),
           keyboardType: TextInputType.number,
         ),
-        const SizedBox(height: 15),
+        const SizedBox(height: 12),
         TextFormField(
           controller: _detailsCtrl,
           decoration: _inputDec(
@@ -1346,7 +1547,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
           ),
           maxLines: 2,
         ),
-        const SizedBox(height: 15),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
@@ -1359,17 +1560,25 @@ class _EditJobDialogState extends State<EditJobDialog> {
                     _deadline == null
                         ? "Not Set"
                         : DateFormat('dd MMM yyyy').format(_deadline!),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: isCompact ? 10 : 12),
             Expanded(
               child: DropdownButtonFormField<String>(
                 value: _status,
+                isExpanded: true,
                 decoration: _inputDec("Status", Icons.analytics_outlined),
                 items: ['Nothing', 'Ongoing', 'Ready', 'Done']
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(s, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
                     .toList(),
                 onChanged: (val) => setState(() => _status = val!),
               ),
@@ -1380,7 +1589,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
     );
   }
 
-  Widget _buildFinancialLedger() {
+  Widget _buildFinancialLedger(bool isCompact) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1396,7 +1605,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: isCompact ? 8 : 12),
             Expanded(
               child: TextFormField(
                 controller: _scrapCtrl,
@@ -1473,73 +1682,114 @@ class _EditJobDialogState extends State<EditJobDialog> {
     );
   }
 
-  Widget _buildFooter() {
+  Widget _buildFooter(bool isCompact) {
+    final Widget discardBtn = OutlinedButton(
+      onPressed: () => Navigator.pop(context),
+      style: OutlinedButton.styleFrom(
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 16 : 20,
+          vertical: isCompact ? 13 : 15,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+      child: const Text("Discard"),
+    );
+
+    final Widget saveBtn = ElevatedButton.icon(
+      onPressed: _isSaving ? null : _saveChanges,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: primaryColor,
+        foregroundColor: Colors.white,
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 20 : 32,
+          vertical: isCompact ? 13 : 15,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+      icon: _isSaving
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : const Icon(Icons.check_circle_outline, size: 20),
+      label: Text(_isSaving ? "Saving..." : "Save Changes"),
+    );
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 14 : 24,
+        vertical: isCompact ? 12 : 16,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: Colors.grey[200]!)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          OutlinedButton(
-            onPressed: () => Navigator.pop(context),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
+      child: isCompact
+          ? Row(
+              children: [
+                discardBtn,
+                const SizedBox(width: 10),
+                Expanded(child: saveBtn),
+              ],
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [discardBtn, const SizedBox(width: 12), saveBtn],
             ),
-            child: const Text("Discard"),
-          ),
-          const SizedBox(width: 12),
-          ElevatedButton.icon(
-            onPressed: _isSaving ? null : _saveChanges,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 15),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.check_circle_outline, size: 20),
-            label: Text(_isSaving ? "Saving..." : "Save Changes"),
-          ),
-        ],
-      ),
     );
   }
 
   InputDecoration _inputDec(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, size: 20, color: Colors.grey[600]),
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: 10, right: 6),
+        child: Icon(icon, size: 18, color: Colors.grey[600]),
+      ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 36),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       filled: true,
       fillColor: Colors.white,
     );
   }
 
-  InputDecoration _itemInputDec(String hint, Color dotColor) {
+  InputDecoration _itemInputDec(
+    String hint,
+    Color dotColor, {
+    String? labelText,
+    String? prefixText,
+  }) {
     return InputDecoration(
       hintText: hint,
+      labelText: labelText,
+      prefixText: prefixText,
+      prefixStyle: const TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.bold,
+        color: Color(0xFF334155),
+      ),
       isDense: true,
-      contentPadding: const EdgeInsets.all(12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       prefixIcon: dotColor == Colors.transparent
           ? null
-          : Icon(Icons.circle, size: 8, color: dotColor),
+          : Padding(
+              padding: const EdgeInsets.only(left: 10, right: 6),
+              child: Icon(Icons.circle, size: 8, color: dotColor),
+            ),
+      prefixIconConstraints: dotColor == Colors.transparent
+          ? null
+          : const BoxConstraints(minWidth: 24, minHeight: 24),
     );
   }
 
@@ -1558,12 +1808,16 @@ class _EditJobDialogState extends State<EditJobDialog> {
         children: [
           Icon(icon, size: 20, color: Colors.grey[700]),
           const SizedBox(width: 8),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey[700],
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey[700],
+              ),
             ),
           ),
         ],

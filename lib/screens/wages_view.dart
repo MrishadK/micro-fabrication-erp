@@ -1116,10 +1116,15 @@ class _WagesViewState extends State<WagesView> {
                   )
                 : Column(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [headerTitle, headerTotals],
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 10,
+                          children: [headerTitle, headerTotals],
+                        ),
                       ),
                       const SizedBox(height: 20),
                       _buildWeekSwitcher(weekLabel: weekLabel),
@@ -1188,14 +1193,19 @@ class _WagesViewState extends State<WagesView> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    '${visibleWorkers.length} worker(s) shown',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey[600],
-                                      fontWeight: FontWeight.w600,
+                                  Expanded(
+                                    child: Text(
+                                      '${visibleWorkers.length} worker(s) shown',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey[600],
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   _buildShowInactiveToggle(),
                                 ],
                               ),
@@ -1714,67 +1724,77 @@ class _WagesViewState extends State<WagesView> {
           borderRadius: BorderRadius.circular(16),
           onTap: () => _openWorkerDetail(worker, index),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     _buildWorkerAvatar(
                       worker,
                       hasPayments: hasPayments,
                       isFullyPaid: isFullyPaid,
-                      radius: 24,
+                      radius: 21,
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (worker['employee_number'] != null)
-                                      Text(
-                                        '${worker['employee_number'].toString().padLeft(3, '0')}',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.blueGrey[400],
-                                          letterSpacing: 1.2,
-                                        ),
-                                      ),
-                                    Text(
-                                      worker['name'],
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                          if (worker['employee_number'] != null)
+                            Text(
+                              '#${worker['employee_number'].toString().padLeft(3, '0')}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.blueGrey[400],
+                                letterSpacing: 1.0,
                               ),
-                              _buildWorkerStatusBadge(
-                                (worker['status'] ?? 'Active') as String,
-                              ),
-                            ],
+                            ),
+                          Text(
+                            worker['name'] ?? '',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _buildWorkerStatusBadge(
+                      (worker['status'] ?? 'Active') as String,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           if ((worker['employee_phone'] ?? '').isNotEmpty) ...[
-                            const SizedBox(height: 2),
                             Text(
                               worker['employee_phone'],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.grey[500],
+                                fontSize: 12,
+                                color: Colors.grey[600],
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
+                            const SizedBox(height: 3),
                           ],
-                          const SizedBox(height: 4),
                           Text(
                             summaryLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -1784,6 +1804,7 @@ class _WagesViewState extends State<WagesView> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 10),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -1835,12 +1856,17 @@ class _WagesViewState extends State<WagesView> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        Text(
-                          balText,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            color: balColor,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            balText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: balColor,
+                            ),
                           ),
                         ),
                       ],
@@ -4434,15 +4460,21 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
           tooltip: widget.isDialog ? 'Close' : 'Back',
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(_localWorkerData['name'] ?? 'Worker'),
+        titleSpacing: 0,
+        title: Text(
+          _localWorkerData['name'] ?? 'Worker',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: _primaryColor,
         foregroundColor: Colors.white,
         actions: [
           GestureDetector(
             onTap: _showEditProfileSheet,
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(8),
@@ -4462,11 +4494,15 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.receipt_long),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
             tooltip: 'Preview / Share Payslip',
             onPressed: _openPayslipPreview,
           ),
           PopupMenuButton<bool>(
             icon: const Icon(Icons.more_vert),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             onSelected: (bool isWeekly) {
               setState(() => _isWeeklyView = isWeekly);
               _loadPayment();
@@ -4578,161 +4614,199 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
   }
 
   Widget _buildWorkerIdentityBar() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    final String workerName = (_localWorkerData['name'] ?? '').toString();
+    final String phone = (_localWorkerData['employee_phone'] ?? '').toString();
+    final String st = (_localWorkerData['status'] ?? 'Active') as String;
+    final Color badgeBg = st == 'Active'
+        ? Colors.green[400]!
+        : st == 'Vacation'
+        ? Colors.blue[300]!
+        : Colors.grey[500]!;
+
+    final Widget avatar = Container(
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
-        color: _primaryColor,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white.withValues(alpha: 0.18),
+        shape: BoxShape.circle,
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                (_localWorkerData['name'] as String? ?? 'W')
-                    .trim()
-                    .split(' ')
-                    .map((p) => p.isNotEmpty ? p[0] : '')
-                    .take(2)
-                    .join()
-                    .toUpperCase(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
-              ),
-            ),
+      child: Center(
+        child: Text(
+          workerName
+              .trim()
+              .split(' ')
+              .map((p) => p.isNotEmpty ? p[0] : '')
+              .take(2)
+              .join()
+              .toUpperCase(),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    _localWorkerData['name'] ?? '',
+        ),
+      ),
+    );
+
+    final Widget statusBadge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: badgeBg,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        st.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.bold,
+          color: Colors.white,
+        ),
+      ),
+    );
+
+    final Widget rateBadge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        'Rate: \u20b9${(_localWorkerData['rate'] ?? 0).toStringAsFixed(0)} / ${_localWorkerData['wage_type'] == 'piece' ? 'pc' : 'day'}',
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
+      ),
+    );
+
+    final Widget phoneBadge = phone.isNotEmpty
+        ? GestureDetector(
+            onTap: () => _launchPhone(phone),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.green[500],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.phone_rounded,
+                    color: Colors.white,
+                    size: 13,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    phone,
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                      fontSize: 12,
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Builder(
-                  builder: (_) {
-                    final st =
-                        (_localWorkerData['status'] ?? 'Active') as String;
-                    final Color badgeBg = st == 'Active'
-                        ? Colors.green[400]!
-                        : st == 'Vacation'
-                        ? Colors.blue[300]!
-                        : Colors.grey[500]!;
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeBg,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        st.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              'Rate: \u20b9${(_localWorkerData['rate'] ?? 0).toStringAsFixed(0)} / ${_localWorkerData['wage_type'] == 'piece' ? 'pc' : 'day'}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
+                ],
               ),
             ),
+          )
+        : GestureDetector(
+            onTap: _showEditProfileSheet,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'Add Phone',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool isNarrow = constraints.maxWidth < 560;
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: isNarrow ? 12 : 10,
           ),
-          const SizedBox(width: 10),
-          if ((_localWorkerData['employee_phone'] ?? '').isNotEmpty)
-            GestureDetector(
-              onTap: () =>
-                  _launchPhone(_localWorkerData['employee_phone'] as String),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.green[500],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+          decoration: BoxDecoration(
+            color: _primaryColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: isNarrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.phone_rounded,
-                      color: Colors.white,
-                      size: 13,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        avatar,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            workerName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        statusBadge,
+                      ],
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      _localWorkerData['employee_phone'],
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [rateBadge, phoneBadge],
                     ),
                   ],
+                )
+              : Row(
+                  children: [
+                    avatar,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              workerName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          statusBadge,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    rateBadge,
+                    const SizedBox(width: 10),
+                    phoneBadge,
+                  ],
                 ),
-              ),
-            )
-          else
-            GestureDetector(
-              onTap: _showEditProfileSheet,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  'Add Phone',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -4755,258 +4829,289 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       periodPayColor = Colors.green[300]!;
     }
 
-    return Row(
-      children: [
-        // Overall Balance
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: overBg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: overColor.withValues(alpha: 0.25)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "OVERALL ACCOUNT BALANCE",
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey[700],
-                    letterSpacing: 0.8,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  overStatus,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: overColor,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  "Earned: \u20b9${_allTimeEarned.round()}  \u2022  Paid: \u20b9${_allTimePaid.round()}",
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey[700],
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        // Current Period Earnings
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _isWeeklyView ? 'Earned This Week' : 'Earned This Month',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.white70,
-                      ),
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Overall Balance
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: overBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: overColor.withValues(alpha: 0.25)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "OVERALL ACCOUNT BALANCE",
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey[700],
+                      letterSpacing: 0.8,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '\u20b9${_currentPeriodPay.round()}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    overStatus,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      color: overColor,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      periodPayStatus,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: periodPayColor,
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(
-                    Icons.account_balance_wallet_rounded,
-                    color: Colors.white70,
-                    size: 24,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPeriodNavRow() {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left_rounded, size: 22),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  onPressed: () => _changePeriod(-1),
-                ),
-                Text(
-                  _periodLabel,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right_rounded, size: 22),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  onPressed: () => _changePeriod(1),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.grey[200],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  padding: const EdgeInsets.all(2),
-                  child: Row(
+                  const SizedBox(height: 2),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 2,
                     children: [
-                      GestureDetector(
-                        onTap: () {
-                          if (!_isWeeklyView) {
-                            setState(() => _isWeeklyView = true);
-                            _loadPayment();
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _isWeeklyView
-                                ? Colors.white
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(6),
-                            boxShadow: _isWeeklyView
-                                ? [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.06),
-                                      blurRadius: 4,
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: Text(
-                            'Week',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: _isWeeklyView
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: _isWeeklyView
-                                  ? _primaryColor
-                                  : Colors.grey[700],
-                            ),
-                          ),
+                      Text(
+                        "Earned: \u20b9${_allTimeEarned.round()}",
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey[700],
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () {
-                          if (_isWeeklyView) {
-                            setState(() => _isWeeklyView = false);
-                            _loadPayment();
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: !_isWeeklyView
-                                ? Colors.white
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(6),
-                            boxShadow: !_isWeeklyView
-                                ? [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.06),
-                                      blurRadius: 4,
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: Text(
-                            'Month',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: !_isWeeklyView
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: !_isWeeklyView
-                                  ? _primaryColor
-                                  : Colors.grey[700],
-                            ),
-                          ),
+                      Text(
+                        "Paid: \u20b9${_allTimePaid.round()}",
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey[700],
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: _openPayslipPreview,
-                  icon: const Icon(Icons.receipt_long_rounded, size: 15),
-                  label: const Text(
-                    'Payslip',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          // Current Period Earnings
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _isWeeklyView
+                              ? 'Earned This Week'
+                              : 'Earned This Month',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.white70,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '\u20b9${_currentPeriodPay.round()}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          periodPayStatus,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: periodPayColor,
+                          ),
+                        ),
+                      ],
                     ),
-                    side: BorderSide(color: _primaryColor.withOpacity(0.3)),
-                    foregroundColor: _primaryColor,
-                    shape: RoundedRectangleBorder(
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: Colors.white70,
+                      size: 24,
+                    ),
                   ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPeriodNavRow() {
+    final Widget periodNavigator = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.chevron_left_rounded, size: 22),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          onPressed: () => _changePeriod(-1),
+        ),
+        Flexible(
+          child: Text(
+            _periodLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.chevron_right_rounded, size: 22),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          onPressed: () => _changePeriod(1),
+        ),
+      ],
+    );
+
+    final Widget periodToggle = Container(
+      decoration: BoxDecoration(
+        color: Colors.grey[200],
+        borderRadius: BorderRadius.circular(8),
+      ),
+      padding: const EdgeInsets.all(2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onTap: () {
+              if (!_isWeeklyView) {
+                setState(() => _isWeeklyView = true);
+                _loadPayment();
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: _isWeeklyView ? Colors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+                boxShadow: _isWeeklyView
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.06),
+                          blurRadius: 4,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Text(
+                'Week',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: _isWeeklyView ? FontWeight.bold : FontWeight.normal,
+                  color: _isWeeklyView ? _primaryColor : Colors.grey[700],
+                ),
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: () {
+              if (_isWeeklyView) {
+                setState(() => _isWeeklyView = false);
+                _loadPayment();
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: !_isWeeklyView ? Colors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+                boxShadow: !_isWeeklyView
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.06),
+                          blurRadius: 4,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Text(
+                'Month',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight:
+                      !_isWeeklyView ? FontWeight.bold : FontWeight.normal,
+                  color: !_isWeeklyView ? _primaryColor : Colors.grey[700],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final Widget payslipBtn = OutlinedButton.icon(
+      onPressed: _openPayslipPreview,
+      icon: const Icon(Icons.receipt_long_rounded, size: 15),
+      label: const Text(
+        'Payslip',
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+      ),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        side: BorderSide(color: _primaryColor.withOpacity(0.3)),
+        foregroundColor: _primaryColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 460) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: periodNavigator),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [periodToggle, payslipBtn],
+                  ),
+                ],
+              );
+            }
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                periodNavigator,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    periodToggle,
+                    const SizedBox(width: 8),
+                    payslipBtn,
+                  ],
                 ),
               ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -5279,38 +5384,43 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Text(
-                    _isWeeklyView ? "WEEKLY LEDGER" : "MONTHLY LEDGER",
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey[700],
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      statusText,
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      _isWeeklyView ? "WEEKLY LEDGER" : "MONTHLY LEDGER",
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: statusColor,
+                        color: Colors.grey[700],
+                        letterSpacing: 0.8,
                       ),
                     ),
-                  ),
-                ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        statusText,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: _showAddPaymentDialog,
                 borderRadius: BorderRadius.circular(6),
