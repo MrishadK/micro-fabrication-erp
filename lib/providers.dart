@@ -3,6 +3,8 @@ import 'database_helper.dart';
 
 final navIndexProvider = StateProvider<int>((ref) => 0);
 final searchQueryProvider = StateProvider<String>((ref) => "");
+final coverWorkspaceVisibleProvider = StateProvider<bool>((ref) => true);
+final coverModeOnStartupProvider = StateProvider<bool>((ref) => true);
 
 // ✅ 1. THE GLOBAL DB REFRESH TRIGGER
 final dbRefreshTriggerProvider = StateProvider<int>((ref) => 0);

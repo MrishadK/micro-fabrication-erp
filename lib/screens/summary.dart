@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // REQUIRED FOR POPUP
 import '../database_helper.dart';
+import '../widgets/summary_charts.dart';
 
 class SummaryView extends StatefulWidget {
   const SummaryView({super.key});
@@ -13,6 +13,7 @@ class SummaryView extends StatefulWidget {
 
 class _SummaryViewState extends State<SummaryView> {
   bool _isLoading = true;
+  String _selectedPreset = 'this_month';
 
   // Default to current month
   DateTime _startDate = DateTime(DateTime.now().year, DateTime.now().month, 1);
@@ -34,6 +35,7 @@ class _SummaryViewState extends State<SummaryView> {
   double _totalIncome = 0.0; // Actual cash received (Ledger)
   double _totalAdvancesOnJobs = 0.0; // Advances logged directly on job creation
   double _totalWages = 0.0; // Cash given to workers (wages + advance)
+  double _totalPendingDues = 0.0; // Unsettled balance across jobs in period
 
   // --- Detailed Data Lists ---
   List<Map<String, dynamic>> _clientPaymentsList = [];
@@ -42,11 +44,13 @@ class _SummaryViewState extends State<SummaryView> {
   List<Map<String, dynamic>> _leftoverMaterials = [];
 
   // 🔥 EXPLICIT DEDUCTION LISTS
-  List<Map<String, dynamic>> _discountsList = [];
-  List<Map<String, dynamic>> _scrapList = [];
+  final List<Map<String, dynamic>> _discountsList = [];
+  final List<Map<String, dynamic>> _scrapList = [];
 
   Map<String, int> _materialsIn = {};
   Map<String, int> _productsOut = {};
+  Map<String, int> _statusCounts = {};
+  List<CashFlowBucket> _cashFlowBuckets = const [];
 
   final Color _primaryColor = const Color(0xFF1A237E);
 
@@ -54,57 +58,45 @@ class _SummaryViewState extends State<SummaryView> {
   void initState() {
     super.initState();
     _fetchSummaryData();
+  }
 
-    // 🔥 Check if we should show the notice
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkAndShowUpgradeNotice();
+  void _applyPreset(String preset) {
+    final now = DateTime.now();
+    late DateTime start;
+    late DateTime end;
+
+    switch (preset) {
+      case '7d':
+        start = DateTime(now.year, now.month, now.day)
+            .subtract(const Duration(days: 6));
+        end = DateTime(now.year, now.month, now.day, 23, 59, 59);
+        break;
+      case 'last_month':
+        final prevMonth = DateTime(now.year, now.month - 1, 1);
+        start = prevMonth;
+        end = DateTime(now.year, now.month, 0, 23, 59, 59);
+        break;
+      case '3m':
+        start = DateTime(now.year, now.month - 2, 1);
+        end = DateTime(now.year, now.month + 1, 0, 23, 59, 59);
+        break;
+      case 'year':
+        start = DateTime(now.year, 1, 1);
+        end = DateTime(now.year, 12, 31, 23, 59, 59);
+        break;
+      case 'this_month':
+      default:
+        start = DateTime(now.year, now.month, 1);
+        end = DateTime(now.year, now.month + 1, 0, 23, 59, 59);
+        break;
+    }
+
+    setState(() {
+      _selectedPreset = preset;
+      _startDate = start;
+      _endDate = end;
     });
-  }
-
-  // 🔥 CHECK PREFERENCES FOR POPUP 🔥
-  Future<void> _checkAndShowUpgradeNotice() async {
-    final prefs = await SharedPreferences.getInstance();
-  }
-
-  // 🔥 UPGRADED PROFESSIONAL NOTICE DIALOG UI/UX 🔥
-
-  // Helper for the popup bullet points
-  Widget _buildUpdatePoint({
-    required IconData icon,
-    required String title,
-    required String desc,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: _primaryColor, size: 22),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                desc,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey[600],
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+    _fetchSummaryData();
   }
 
   Future<void> _selectDateRange(BuildContext context) async {
@@ -129,6 +121,7 @@ class _SummaryViewState extends State<SummaryView> {
 
     if (picked != null) {
       setState(() {
+        _selectedPreset = 'custom';
         _startDate = picked.start;
         _endDate = DateTime(
           picked.end.year,
@@ -237,12 +230,26 @@ class _SummaryViewState extends State<SummaryView> {
       _grossBilled = 0.0;
       _netBilled = 0.0;
       _totalAdvancesOnJobs = 0.0;
+      _totalPendingDues = 0.0;
 
       _clientDues.clear();
       _leftoverMaterials.clear();
-      Map<String, int> tempMatIn = {};
+      final Map<String, int> tempMatIn = {};
+      final Map<String, int> tempStatusCounts = {
+        'Nothing': 0,
+        'Ongoing': 0,
+        'Ready': 0,
+        'Done': 0,
+      };
+      final List<Map<String, dynamic>> inflowEvents = [
+        for (final p in _clientPaymentsList)
+          {'date': p['payment_date'], 'amount': p['amount']},
+      ];
 
       for (var job in jobs) {
+        final String status = (job['status'] ?? 'Nothing').toString();
+        tempStatusCounts[status] = (tempStatusCounts[status] ?? 0) + 1;
+
         int jobId = job['id'] as int;
         double grossCost = (job['total_cost'] as num?)?.toDouble() ?? 0.0;
 
@@ -269,12 +276,15 @@ class _SummaryViewState extends State<SummaryView> {
           inList = data['in'] ?? [];
           outList = data['out'] ?? [];
 
-          if (discount == 0.0)
+          if (discount == 0.0) {
             discount = (data['discount'] as num?)?.toDouble() ?? 0.0;
-          if (scrapValue == 0.0)
+          }
+          if (scrapValue == 0.0) {
             scrapValue = (data['scrap_value'] as num?)?.toDouble() ?? 0.0;
-          if (advancePaid == 0.0)
+          }
+          if (advancePaid == 0.0) {
             advancePaid = (data['advance'] as num?)?.toDouble() ?? 0.0;
+          }
         } catch (_) {}
 
         // CALCULATE NET BILL
@@ -282,6 +292,12 @@ class _SummaryViewState extends State<SummaryView> {
 
         _grossBilled += grossCost;
         _totalAdvancesOnJobs += advancePaid;
+        if (advancePaid > 0) {
+          inflowEvents.add({
+            'date': job['created_at'],
+            'amount': advancePaid,
+          });
+        }
 
         // Calculate exact due: Net Cost - (Ledger Payments + Job Advance)
         var payRes = await db.rawQuery(
@@ -294,6 +310,7 @@ class _SummaryViewState extends State<SummaryView> {
         double due = netJobCost - totalPaidForJob;
 
         if (due >= 1.0) {
+          _totalPendingDues += due;
           _clientDues.add({
             'client_name': job['client_name'] ?? 'Unknown',
             'bill_no': job['bill_no']?.toString() ?? jobId.toString(),
@@ -379,6 +396,18 @@ class _SummaryViewState extends State<SummaryView> {
             .toInt();
       }
       _productsOut = tempProdOut;
+      _statusCounts = tempStatusCounts;
+
+      final List<Map<String, dynamic>> outflowEvents = [
+        for (final w in _workerPaymentsList)
+          {'date': w['paid_date'], 'amount': w['amount']},
+      ];
+      _cashFlowBuckets = buildCashFlowSeries(
+        startDate: _startDate,
+        endDate: _endDate,
+        inflows: inflowEvents,
+        outflows: outflowEvents,
+      );
     } catch (e) {
       debugPrint("Summary Error: $e");
     } finally {
@@ -396,6 +425,7 @@ class _SummaryViewState extends State<SummaryView> {
 
     double totalCashInHand = _totalIncome + _totalAdvancesOnJobs;
     double netCashFlow = totalCashInHand - _totalWages;
+    final bool isWide = MediaQuery.of(context).size.width >= 850;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
@@ -414,19 +444,15 @@ class _SummaryViewState extends State<SummaryView> {
           // --- DATE RANGE HEADER ---
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
             decoration: BoxDecoration(
               color: _primaryColor,
               borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(30),
+                bottom: Radius.circular(24),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: _primaryColor.withOpacity(0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 5),
-                ),
-              ],
+              border: const Border(
+                bottom: BorderSide(color: Color(0xFF0F172A), width: 1),
+              ),
             ),
             child: Column(
               children: [
@@ -446,10 +472,10 @@ class _SummaryViewState extends State<SummaryView> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
-                      vertical: 12,
+                      vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.15),
+                      color: Colors.white.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -476,6 +502,20 @@ class _SummaryViewState extends State<SummaryView> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _buildPresetChip('7d', 'Last 7 Days'),
+                      _buildPresetChip('this_month', 'This Month'),
+                      _buildPresetChip('last_month', 'Last Month'),
+                      _buildPresetChip('3m', '3 Months'),
+                      _buildPresetChip('year', 'This Year'),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -485,12 +525,67 @@ class _SummaryViewState extends State<SummaryView> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : SingleChildScrollView(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 🔥 1. BILLING & REVENUE CARD 🔥
-                        _buildSectionTitle("1. BILLING & REVENUE"),
+                    padding: EdgeInsets.all(isWide ? 20 : 12),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 🔥 0. VISUAL ANALYTICS & GRAPHS 🔥
+                            _buildSectionTitle("OVERVIEW & VISUAL INSIGHTS"),
+                            SummaryKpiGrid(
+                              netBilled: _netBilled,
+                              cashCollected: totalCashInHand,
+                              workerPayouts: _totalWages,
+                              pendingDues: _totalPendingDues,
+                            ),
+                            const SizedBox(height: 14),
+                            CashFlowTrendCard(buckets: _cashFlowBuckets),
+                            const SizedBox(height: 14),
+                            if (isWide)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: BillingBreakdownDonutCard(
+                                      collected: totalCashInHand,
+                                      pendingDues: _totalPendingDues,
+                                      discounts: _totalDiscount,
+                                      scrap: _totalScrap,
+                                      netBilled: _netBilled,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: JobStatusDistributionCard(
+                                      statusCounts: _statusCounts,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else ...[
+                              BillingBreakdownDonutCard(
+                                collected: totalCashInHand,
+                                pendingDues: _totalPendingDues,
+                                discounts: _totalDiscount,
+                                scrap: _totalScrap,
+                                netBilled: _netBilled,
+                              ),
+                              const SizedBox(height: 14),
+                              JobStatusDistributionCard(
+                                statusCounts: _statusCounts,
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+                            MaterialVsProductChartCard(
+                              materialsIn: _materialsIn,
+                              productsOut: _productsOut,
+                            ),
+                            const SizedBox(height: 22),
+
+                            // 🔥 1. BILLING & REVENUE CARD 🔥
+                            _buildSectionTitle("1. BILLING & REVENUE"),
                         Card(
                           elevation: 2,
                           color: Colors.white,
@@ -663,6 +758,8 @@ class _SummaryViewState extends State<SummaryView> {
                       ],
                     ),
                   ),
+                ),
+              ),
           ),
         ],
       ),
@@ -670,6 +767,39 @@ class _SummaryViewState extends State<SummaryView> {
   }
 
   // --- HELPER WIDGETS ---
+
+  Widget _buildPresetChip(String id, String label) {
+    final bool selected = _selectedPreset == id;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: InkWell(
+        onTap: () => _applyPreset(id),
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.25),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: selected ? _primaryColor : Colors.white,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildSectionTitle(String title) {
     return Padding(

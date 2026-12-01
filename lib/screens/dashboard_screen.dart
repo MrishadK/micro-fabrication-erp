@@ -1,5 +1,6 @@
 import 'dart:io'; // 🔥 NEW: Required for internet check
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -17,6 +18,7 @@ import '../widgets/nav_bar.dart';
 import '../providers.dart';
 import 'active_jobs_view.dart';
 import 'client_history_view.dart';
+import 'cover_workspace_view.dart';
 import 'history_view.dart';
 import 'settings_view.dart';
 import 'wages_view.dart';
@@ -383,11 +385,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Future<void> _initDashboard() async {
+    final prefs = await SharedPreferences.getInstance();
+    final coverOnStartup = prefs.getBool('cover_workspace_on_startup') ?? true;
+    if (mounted) {
+      ref.read(coverModeOnStartupProvider.notifier).state = coverOnStartup;
+      ref.read(coverWorkspaceVisibleProvider.notifier).state = coverOnStartup;
+    }
+
     await _checkAutoBackup();
     // Only check for updates on mobile (Shorebird is Android/iOS only)
     if (!_isChecking && (Platform.isAndroid || Platform.isIOS)) {
       _checkForUpdates();
     }
+  }
+
+  void _activateCoverWorkspace() {
+    ref.read(coverWorkspaceVisibleProvider.notifier).state = true;
+    ref.read(navIndexProvider.notifier).state = 0;
   }
 
   Future<void> _checkForUpdates() async {
@@ -633,98 +647,109 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final navIndex = ref.watch(navIndexProvider);
+    final isCoverVisible = ref.watch(coverWorkspaceVisibleProvider);
     final List<Widget> pages = [
-      const ActiveJobsView(),
+      isCoverVisible ? const CoverWorkspaceView() : const ActiveJobsView(),
       const ClientHistoryView(),
       const HistoryView(),
       const WagesView(),
       const SettingsView(),
     ];
+    final pageKey = ValueKey<String>('$navIndex-${navIndex == 0 ? isCoverVisible : true}');
 
     final bool isDesktop = MediaQuery.of(context).size.width >= 800;
 
-    if (isDesktop) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFF1F5F9),
-        body: Stack(
-          children: [
-            Row(
+    final Widget scaffold = isDesktop
+        ? Scaffold(
+            backgroundColor: const Color(0xFFF1F5F9),
+            body: Stack(
               children: [
-                // 1. Desktop Sidebar Navigation Rail
-                _buildDesktopSidebar(navIndex),
-                // 2. Main Desktop Workstation Content
-                Expanded(
-                  child: Column(
-                    children: [
-                      // Non-intrusive startup notification banner
-                      _buildStartupBanner(),
-                      // Active View Canvas
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: _buildPageTransition,
-                          child: KeyedSubtree(
-                            key: ValueKey<int>(navIndex),
-                            child: pages[navIndex],
+                Row(
+                  children: [
+                    // 1. Desktop Sidebar Navigation Rail
+                    _buildDesktopSidebar(navIndex, isCoverVisible),
+                    // 2. Main Desktop Workstation Content
+                    Expanded(
+                      child: Column(
+                        children: [
+                          // Non-intrusive startup notification banner
+                          _buildStartupBanner(),
+                          // Active View Canvas
+                          Expanded(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: _buildPageTransition,
+                              child: KeyedSubtree(
+                                key: pageKey,
+                                child: pages[navIndex],
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+                _buildUpdateStatusOverlay(),
               ],
             ),
-            _buildUpdateStatusOverlay(),
-          ],
-        ),
-      );
-    }
-
-    // Mobile Layout (Phones / narrow screens)
-    return Scaffold(
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              _buildStartupBanner(),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: _buildPageTransition,
-                  child: KeyedSubtree(
-                    key: ValueKey<int>(navIndex),
-                    child: pages[navIndex],
+          )
+        // Mobile Layout (Phones / narrow screens)
+        : Scaffold(
+            body: Stack(
+              children: [
+                Column(
+                  children: [
+                    _buildStartupBanner(),
+                    Expanded(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: _buildPageTransition,
+                        child: KeyedSubtree(
+                          key: pageKey,
+                          child: pages[navIndex],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                _buildUpdateStatusOverlay(),
+              ],
+            ),
+            floatingActionButton: AnimatedScale(
+              scale: (navIndex == 0 && !isCoverVisible) ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutBack,
+              child: FloatingActionButton.extended(
+                onPressed: () => ReceiptForm.show(context),
+                backgroundColor: const Color(0xFFFF6D00),
+                icon: const Icon(Icons.add, color: Colors.white),
+                label: const Text(
+                  "NEW JOB",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-            ],
-          ),
-          _buildUpdateStatusOverlay(),
-        ],
-      ),
-      floatingActionButton: AnimatedScale(
-        scale: navIndex == 0 ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutBack,
-        child: FloatingActionButton.extended(
-          onPressed: () => ReceiptForm.show(context),
-          backgroundColor: const Color(0xFFFF6D00),
-          icon: const Icon(Icons.add, color: Colors.white),
-          label: const Text(
-            "NEW JOB",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-        ),
-      ),
-      bottomNavigationBar: CustomNavBar(
-        selectedIndex: navIndex,
-        onDestinationSelected: (i) =>
-            ref.read(navIndexProvider.notifier).state = i,
-      ),
+            ),
+            bottomNavigationBar: CustomNavBar(
+              selectedIndex: navIndex,
+              onDestinationSelected: (i) =>
+                  ref.read(navIndexProvider.notifier).state = i,
+            ),
+          );
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyH, control: true):
+            _activateCoverWorkspace,
+      },
+      child: Focus(autofocus: true, child: scaffold),
     );
   }
 
@@ -732,7 +757,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// Uses RepaintBoundary + ClipRect + Material solid navy fill and a solid
   /// 1px border (zero blur BoxShadow or shader gradients) for reliable, fast
   /// rendering on legacy Intel HD Graphics (32 MB VRAM) Windows 10 systems.
-  Widget _buildDesktopSidebar(int selectedIndex) {
+  Widget _buildDesktopSidebar(int selectedIndex, bool isCoverVisible) {
     return RepaintBoundary(
       child: ClipRect(
         child: SizedBox(
@@ -867,7 +892,42 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ),
 
-          // 4. Bottom Google Drive Cloud Sync Status Widget
+          // 4. Quick Privacy Cover Button
+          if (!(selectedIndex == 0 && isCoverVisible))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                height: 38,
+                child: OutlinedButton.icon(
+                  onPressed: _activateCoverWorkspace,
+                  icon: const Icon(
+                    Icons.shield_outlined,
+                    size: 16,
+                    color: Colors.greenAccent,
+                  ),
+                  label: const Text(
+                    "Cover Screen (Ctrl+H)",
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    side: BorderSide(
+                      color: Colors.greenAccent.withValues(alpha: 0.45),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // 5. Bottom Google Drive Cloud Sync Status Widget
           _buildSidebarCloudWidget(),
                 ],
               ),

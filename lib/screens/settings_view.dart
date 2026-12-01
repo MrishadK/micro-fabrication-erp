@@ -42,6 +42,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   String _appVersion = "...";
 
   bool _appLockEnabled = false;
+  bool _coverOnStartup = true;
 
   final Color _primaryColor = const Color(0xFF1A237E);
 
@@ -61,6 +62,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       _autoBackup = prefs.getBool('auto_backup') ?? false;
       _lastBackupTime = prefs.getString('last_backup_time') ?? "Never";
       _appLockEnabled = lockEnabled;
+      _coverOnStartup = prefs.getBool('cover_workspace_on_startup') ?? true;
 
       _appVersion = packageInfo.version;
 
@@ -269,9 +271,58 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               onTap: _handleChangePin,
             ),
           ],
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          SwitchListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            title: const Text(
+              "Cover Workspace on Startup",
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            ),
+            subtitle: Text(
+              _coverOnStartup
+                  ? "Opens to a neutral overview (hides jobs & ₹ amounts)"
+                  : "Opens directly to Active Jobs list",
+              style: TextStyle(
+                fontSize: 12,
+                color: _coverOnStartup ? Colors.green[700] : Colors.grey[600],
+              ),
+            ),
+            value: _coverOnStartup,
+            onChanged: _isLoading ? null : _toggleCoverOnStartup,
+            activeThumbColor: _primaryColor,
+            secondary: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: (_coverOnStartup ? Colors.green : Colors.blueGrey)
+                    .withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                Icons.shield_outlined,
+                color: _coverOnStartup ? Colors.green[700] : Colors.blueGrey,
+                size: 20,
+              ),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _toggleCoverOnStartup(bool val) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cover_workspace_on_startup', val);
+    if (mounted) {
+      setState(() => _coverOnStartup = val);
+      ref.read(coverModeOnStartupProvider.notifier).state = val;
+      _msg(
+        val
+            ? "Cover Workspace enabled on app launch"
+            : "Direct Active Jobs launch enabled",
+        isError: false,
+      );
+    }
   }
 
   Future<void> _toggleAppLock(bool val) async {
