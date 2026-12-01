@@ -201,9 +201,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Piece • Cutting'), findsOneWidget);
-        expect(find.text('Piece • Welding'), findsOneWidget);
-        expect(find.text('56 / 56 • Complete'), findsNWidgets(2));
+        expect(find.text('Cutting: 56/56 ✓'), findsOneWidget);
+        expect(find.text('Welding: 56/56 ✓'), findsOneWidget);
         expect(find.textContaining('Extra'), findsNothing);
       },
     );

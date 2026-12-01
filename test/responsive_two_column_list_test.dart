@@ -55,7 +55,7 @@ void main() {
     expect(pos1.dx, equals(pos0.dx));
   });
 
-  testWidgets('ResponsiveTwoColumnList stretchRowHeight matches uneven JobCardMobile heights', (tester) async {
+  testWidgets('ResponsiveTwoColumnList keeps sibling card unstretched when one card expands', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -100,7 +100,7 @@ void main() {
             body: ResponsiveTwoColumnList(
               itemCount: jobs.length,
               twoColumns: true,
-              stretchRowHeight: true,
+              stretchRowHeight: false,
               itemBuilder: (ctx, i) => JobCardMobile(
                 job: jobs[i],
                 ref: _FakeWidgetRef(),
@@ -113,12 +113,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
     final cards = find.byType(JobCardMobile);
-    expect(cards, findsNWidgets(2));
-    final rect0 = tester.getRect(cards.at(0));
-    final rect1 = tester.getRect(cards.at(1));
-    expect(rect0.height, equals(rect1.height));
+    final initialHeight0 = tester.getRect(cards.at(0)).height;
+
+    // Expanding the second card must not stretch the sibling card
+    await tester.tap(find.text('Client Two'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final rect0After = tester.getRect(cards.at(0));
+    final rect1After = tester.getRect(cards.at(1));
+    expect(rect0After.height, equals(initialHeight0));
+    expect(rect1After.height, greaterThan(rect0After.height));
   });
 }
 
