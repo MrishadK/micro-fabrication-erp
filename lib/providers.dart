@@ -1,10 +1,20 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'database_helper.dart';
 
+final coverWorkspaceSupportedProvider = Provider<bool>((ref) {
+  return !kIsWeb && Platform.isWindows;
+});
+
 final navIndexProvider = StateProvider<int>((ref) => 0);
 final searchQueryProvider = StateProvider<String>((ref) => "");
-final coverWorkspaceVisibleProvider = StateProvider<bool>((ref) => true);
-final coverModeOnStartupProvider = StateProvider<bool>((ref) => true);
+final coverWorkspaceVisibleProvider = StateProvider<bool>(
+  (ref) => ref.watch(coverWorkspaceSupportedProvider),
+);
+final coverModeOnStartupProvider = StateProvider<bool>(
+  (ref) => ref.watch(coverWorkspaceSupportedProvider),
+);
 
 // ✅ 1. THE GLOBAL DB REFRESH TRIGGER
 final dbRefreshTriggerProvider = StateProvider<int>((ref) => 0);

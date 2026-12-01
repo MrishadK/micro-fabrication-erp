@@ -271,40 +271,42 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               onTap: _handleChangePin,
             ),
           ],
-          const Divider(height: 1, indent: 16, endIndent: 16),
-          SwitchListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            title: const Text(
-              "Cover Workspace on Startup",
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-            subtitle: Text(
-              _coverOnStartup
-                  ? "Opens to a neutral overview (hides jobs & ₹ amounts)"
-                  : "Opens directly to Active Jobs list",
-              style: TextStyle(
-                fontSize: 12,
-                color: _coverOnStartup ? Colors.green[700] : Colors.grey[600],
+          if (ref.watch(coverWorkspaceSupportedProvider)) ...[
+            const Divider(height: 1, indent: 16, endIndent: 16),
+            SwitchListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              title: const Text(
+                "Cover Workspace on Startup",
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              ),
+              subtitle: Text(
+                _coverOnStartup
+                    ? "Opens to a neutral overview (hides jobs & ₹ amounts)"
+                    : "Opens directly to Active Jobs list",
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _coverOnStartup ? Colors.green[700] : Colors.grey[600],
+                ),
+              ),
+              value: _coverOnStartup,
+              onChanged: _isLoading ? null : _toggleCoverOnStartup,
+              activeThumbColor: _primaryColor,
+              secondary: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: (_coverOnStartup ? Colors.green : Colors.blueGrey)
+                      .withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.shield_outlined,
+                  color: _coverOnStartup ? Colors.green[700] : Colors.blueGrey,
+                  size: 20,
+                ),
               ),
             ),
-            value: _coverOnStartup,
-            onChanged: _isLoading ? null : _toggleCoverOnStartup,
-            activeThumbColor: _primaryColor,
-            secondary: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: (_coverOnStartup ? Colors.green : Colors.blueGrey)
-                    .withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                Icons.shield_outlined,
-                color: _coverOnStartup ? Colors.green[700] : Colors.blueGrey,
-                size: 20,
-              ),
-            ),
-          ),
+          ],
         ],
       ),
     );

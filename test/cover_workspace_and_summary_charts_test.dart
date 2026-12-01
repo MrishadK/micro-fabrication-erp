@@ -167,6 +167,46 @@ void main() {
     );
 
     testWidgets(
+      'Non-Windows builds skip CoverWorkspaceView and land directly on ActiveJobsView',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        SharedPreferences.setMockInitialValues({'cover_workspace_on_startup': true});
+        final container = ProviderContainer(
+          overrides: [
+            coverWorkspaceSupportedProvider.overrideWithValue(false),
+            activeJobsProvider.overrideWith((ref) async => const []),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: const TextScaler.linear(0.7),
+                ),
+                child: child!,
+              ),
+              home: const DashboardScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Dashboard'), findsOneWidget);
+        expect(find.text('WORKSHOP OVERVIEW'), findsNothing);
+        expect(find.byTooltip('Cover Screen (Hide Jobs)'), findsNothing);
+        expect(container.read(coverWorkspaceVisibleProvider), isFalse);
+      },
+    );
+
+    testWidgets(
       'CoverWorkspaceView hides sensitive client names/amounts and reveals Active Jobs on tap',
       (tester) async {
         tester.view.physicalSize = const Size(1280, 800);

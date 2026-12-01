@@ -385,11 +385,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Future<void> _initDashboard() async {
-    final prefs = await SharedPreferences.getInstance();
-    final coverOnStartup = prefs.getBool('cover_workspace_on_startup') ?? true;
-    if (mounted) {
-      ref.read(coverModeOnStartupProvider.notifier).state = coverOnStartup;
-      ref.read(coverWorkspaceVisibleProvider.notifier).state = coverOnStartup;
+    final isCoverSupported = ref.read(coverWorkspaceSupportedProvider);
+    if (isCoverSupported) {
+      final prefs = await SharedPreferences.getInstance();
+      final coverOnStartup =
+          prefs.getBool('cover_workspace_on_startup') ?? true;
+      if (mounted) {
+        ref.read(coverModeOnStartupProvider.notifier).state = coverOnStartup;
+        ref.read(coverWorkspaceVisibleProvider.notifier).state = coverOnStartup;
+      }
     }
 
     await _checkAutoBackup();
@@ -400,11 +404,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   void _activateCoverWorkspace() {
+    if (!ref.read(coverWorkspaceSupportedProvider)) return;
     ref.read(coverWorkspaceVisibleProvider.notifier).state = true;
     ref.read(navIndexProvider.notifier).state = 0;
   }
 
   void _toggleCoverWorkspace() {
+    if (!ref.read(coverWorkspaceSupportedProvider)) return;
     final navIndex = ref.read(navIndexProvider);
     final isCoverVisible = ref.read(coverWorkspaceVisibleProvider);
     if (navIndex == 0 && isCoverVisible) {
@@ -657,7 +663,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final navIndex = ref.watch(navIndexProvider);
-    final isCoverVisible = ref.watch(coverWorkspaceVisibleProvider);
+    final isCoverSupported = ref.watch(coverWorkspaceSupportedProvider);
+    final isCoverVisible =
+        isCoverSupported && ref.watch(coverWorkspaceVisibleProvider);
     final List<Widget> pages = [
       isCoverVisible ? const CoverWorkspaceView() : const ActiveJobsView(),
       const ClientHistoryView(),
@@ -677,7 +685,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 Row(
                   children: [
                     // 1. Desktop Sidebar Navigation Rail
-                    _buildDesktopSidebar(navIndex, isCoverVisible),
+                    _buildDesktopSidebar(
+                      navIndex,
+                      isCoverVisible,
+                      isCoverSupported,
+                    ),
                     // 2. Main Desktop Workstation Content
                     Expanded(
                       child: Column(
@@ -742,6 +754,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           );
 
+    if (!isCoverSupported) {
+      return scaffold;
+    }
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyH, control: true):
@@ -755,7 +771,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// Uses RepaintBoundary + ClipRect + Material solid navy fill and a solid
   /// 1px border (zero blur BoxShadow or shader gradients) for reliable, fast
   /// rendering on legacy Intel HD Graphics (32 MB VRAM) Windows 10 systems.
-  Widget _buildDesktopSidebar(int selectedIndex, bool isCoverVisible) {
+  Widget _buildDesktopSidebar(
+    int selectedIndex,
+    bool isCoverVisible,
+    bool isCoverSupported,
+  ) {
     return RepaintBoundary(
       child: ClipRect(
         child: SizedBox(
@@ -896,48 +916,49 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ),
 
-          // 4. Quick Privacy Cover Toggle Button
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: SizedBox(
-              width: double.infinity,
-              height: 38,
-              child: OutlinedButton.icon(
-                onPressed: _toggleCoverWorkspace,
-                icon: Icon(
-                  (selectedIndex == 0 && isCoverVisible)
-                      ? Icons.visibility_rounded
-                      : Icons.shield_outlined,
-                  size: 16,
-                  color: (selectedIndex == 0 && isCoverVisible)
-                      ? Colors.lightBlueAccent
-                      : Colors.greenAccent,
-                ),
-                label: Text(
-                  (selectedIndex == 0 && isCoverVisible)
-                      ? "Show Active Jobs (Ctrl+H)"
-                      : "Cover Screen (Ctrl+H)",
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+          // 4. Quick Privacy Cover Toggle Button (Windows only)
+          if (isCoverSupported)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                height: 38,
+                child: OutlinedButton.icon(
+                  onPressed: _toggleCoverWorkspace,
+                  icon: Icon(
+                    (selectedIndex == 0 && isCoverVisible)
+                        ? Icons.visibility_rounded
+                        : Icons.shield_outlined,
+                    size: 16,
+                    color: (selectedIndex == 0 && isCoverVisible)
+                        ? Colors.lightBlueAccent
+                        : Colors.greenAccent,
                   ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.08),
-                  side: BorderSide(
-                    color: ((selectedIndex == 0 && isCoverVisible)
-                            ? Colors.lightBlueAccent
-                            : Colors.greenAccent)
-                        .withValues(alpha: 0.45),
+                  label: Text(
+                    (selectedIndex == 0 && isCoverVisible)
+                        ? "Show Active Jobs (Ctrl+H)"
+                        : "Cover Screen (Ctrl+H)",
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    side: BorderSide(
+                      color: ((selectedIndex == 0 && isCoverVisible)
+                              ? Colors.lightBlueAccent
+                              : Colors.greenAccent)
+                          .withValues(alpha: 0.45),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
 
           // 5. Bottom Google Drive Cloud Sync Status Widget
           _buildSidebarCloudWidget(),

@@ -300,19 +300,20 @@ class _ActiveJobsViewState extends ConsumerState<ActiveJobsView> {
           onPressed: () => setState(() => _showDone = !_showDone),
           tooltip: "Toggle Completed Jobs",
         ),
-        // --- PRIVACY COVER WORKSPACE ---
-        IconButton(
-          icon: Icon(
-            Icons.shield_outlined,
-            color: Colors.greenAccent,
-            size: compact ? 20 : 24,
+        // --- PRIVACY COVER WORKSPACE (Windows only) ---
+        if (ref.watch(coverWorkspaceSupportedProvider))
+          IconButton(
+            icon: Icon(
+              Icons.shield_outlined,
+              color: Colors.greenAccent,
+              size: compact ? 20 : 24,
+            ),
+            constraints: constraints,
+            padding: padding,
+            onPressed: () =>
+                ref.read(coverWorkspaceVisibleProvider.notifier).state = true,
+            tooltip: "Cover Screen (Hide Jobs)",
           ),
-          constraints: constraints,
-          padding: padding,
-          onPressed: () =>
-              ref.read(coverWorkspaceVisibleProvider.notifier).state = true,
-          tooltip: "Cover Screen (Hide Jobs)",
-        ),
       ],
     );
   }
