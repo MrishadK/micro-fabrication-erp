@@ -2239,18 +2239,37 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     0.0,
                     (sum, w) => sum + (w['total'] as num).toDouble(),
                   );
-                  double totalPieceQty = workers.fold(
-                    0.0,
-                    (sum, w) => sum + ((w['qty'] as num?)?.toDouble() ?? 0.0),
-                  );
                   int jobTargetQty = DatabaseHelper.extractJobTargetQty(
                     currentJob,
                   );
-                  double pieceRemaining = jobTargetQty - totalPieceQty;
+                  final taskTotals = <String, double>{};
+                  final taskNames = <String, String>{};
+                  for (final w in workers) {
+                    final qty = (w['qty'] as num?)?.toDouble() ?? 0.0;
+                    if (qty <= 0) continue;
+                    final displayName = DatabaseHelper.normalizePieceTaskName(
+                      w['task_name'],
+                    );
+                    final key = displayName.toLowerCase();
+                    taskNames.putIfAbsent(key, () => displayName);
+                    taskTotals[key] = (taskTotals[key] ?? 0.0) + qty;
+                  }
+                  final taskBreakdown =
+                      DatabaseHelper.buildPieceTaskBreakdownList(
+                        taskTotals,
+                        taskNames,
+                      );
+                  final bool allTasksExactComplete =
+                      taskBreakdown.isNotEmpty &&
+                      taskBreakdown.every(
+                        (e) =>
+                            ((e['qty'] as num?)?.toDouble() ?? 0.0) ==
+                            jobTargetQty.toDouble(),
+                      );
 
                   return Column(
                     children: [
-                      if (jobTargetQty > 0)
+                      if (jobTargetQty > 0 && taskBreakdown.isNotEmpty)
                         Container(
                           width: double.infinity,
                           margin: const EdgeInsets.only(bottom: 12),
@@ -2259,43 +2278,86 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: pieceRemaining == 0
+                            color: allTasksExactComplete
                                 ? Colors.green[50]
                                 : Colors.indigo[50],
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: pieceRemaining == 0
+                              color: allTasksExactComplete
                                   ? Colors.green[200]!
                                   : Colors.indigo[200]!,
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                "Job Qty: $jobTargetQty  •  Done: ${DatabaseHelper.formatPieceQty(totalPieceQty)}",
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: Colors.blueGrey[800],
+                              if (taskBreakdown.length > 1) ...[
+                                Text(
+                                  "PIECE PROGRESS BY TASK (TARGET: $jobTargetQty EACH)",
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.blueGrey[600],
+                                    letterSpacing: 0.6,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                pieceRemaining > 0
-                                    ? "${DatabaseHelper.formatPieceQty(pieceRemaining)} Rem"
-                                    : pieceRemaining == 0
-                                    ? "0 Rem (Complete)"
-                                    : "+${DatabaseHelper.formatPieceQty(-pieceRemaining)} Extra",
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                  color: pieceRemaining < 0
-                                      ? Colors.orange[800]
-                                      : pieceRemaining == 0
-                                      ? Colors.green[800]
-                                      : Colors.indigo[900],
+                                const SizedBox(height: 6),
+                              ],
+                              for (
+                                int i = 0;
+                                i < taskBreakdown.length;
+                                i++
+                              ) ...[
+                                if (i > 0) const SizedBox(height: 6),
+                                Builder(
+                                  builder: (_) {
+                                    final entry = taskBreakdown[i];
+                                    final taskTitle =
+                                        (entry['name'] ?? 'Task').toString();
+                                    final doneQty =
+                                        (entry['qty'] as num?)?.toDouble() ??
+                                        0.0;
+                                    final rem = jobTargetQty - doneQty;
+                                    return Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            taskBreakdown.length > 1
+                                                ? "$taskTitle: ${DatabaseHelper.formatPieceQty(doneQty)} / $jobTargetQty"
+                                                : "Job Qty: $jobTargetQty  •  Done: ${DatabaseHelper.formatPieceQty(doneQty)}",
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: Colors.blueGrey[800],
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          rem > 0
+                                              ? "${DatabaseHelper.formatPieceQty(rem)} Rem"
+                                              : rem == 0
+                                              ? "0 Rem (Complete)"
+                                              : "+${DatabaseHelper.formatPieceQty(-rem)} Extra",
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13,
+                                            color: rem < 0
+                                                ? Colors.orange[800]
+                                                : rem == 0
+                                                ? Colors.green[800]
+                                                : Colors.indigo[900],
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),

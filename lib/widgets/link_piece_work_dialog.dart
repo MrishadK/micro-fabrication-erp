@@ -44,10 +44,26 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
   String _canonicalBillKey = '';
   Map<String, dynamic>? _matchedJob;
   int _jobTargetQty = 0;
-  double _alreadyDonePieces = 0.0;
+  List<Map<String, dynamic>> _taskBreakdown = [];
   int _lookupSeq = 0;
   String? _validationError;
   String? _lastAutoFilledRate;
+
+  double _doneForTaskName(String taskName) {
+    final key = taskName.trim().toLowerCase();
+    if (key.isEmpty) return 0.0;
+    for (final entry in _taskBreakdown) {
+      if (entry['key'] == key) {
+        return (entry['qty'] as num?)?.toDouble() ?? 0.0;
+      }
+    }
+    return 0.0;
+  }
+
+  double get _totalLoggedAcrossTasks => _taskBreakdown.fold(
+    0.0,
+    (sum, e) => sum + ((e['qty'] as num?)?.toDouble() ?? 0.0),
+  );
 
   @override
   void dispose() {
@@ -70,25 +86,26 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
         _canonicalBillKey = '';
         _matchedJob = null;
         _jobTargetQty = 0;
-        _alreadyDonePieces = 0.0;
+        _taskBreakdown = [];
       });
       return;
     }
 
     setState(() => _isSearchingJob = true);
     final job = await DatabaseHelper.instance.getJobByBillNo(trimmed);
-    double otherWorkersDone = 0.0;
+    List<Map<String, dynamic>> otherWorkersBreakdown = [];
     int targetQty = 0;
     String matchedKey = trimmed;
 
     if (job != null) {
       targetQty = DatabaseHelper.extractJobTargetQty(job);
       matchedKey = DatabaseHelper.resolveJobBillKey(job);
-      otherWorkersDone = await DatabaseHelper.instance.getPieceDoneForJob(
-        matchedKey,
-        job: job,
-        excludeWorkerId: widget.workerId,
-      );
+      otherWorkersBreakdown =
+          await DatabaseHelper.instance.getPieceDoneBreakdownForJob(
+            matchedKey,
+            job: job,
+            excludeWorkerId: widget.workerId,
+          );
     }
 
     if (!mounted || seq != _lookupSeq) return;
@@ -102,28 +119,44 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
         final cName = (job['client_name'] ?? '').toString().trim();
         _linkedClientName = cName.isNotEmpty ? cName : 'Unknown Client';
         _jobTargetQty = targetQty;
-        final sameWorkerOtherDays =
-            DatabaseHelper.sumAttendanceMapPiecesForBill(
-              widget.attendanceMap,
-              matchedKey,
-              job: job,
-              excludeDateKey: widget.dayKey,
-            );
-        final currentDayDone = DatabaseHelper.sumTasksPiecesForBill(
+
+        final totalsByKey = <String, double>{};
+        final namesByKey = <String, String>{};
+        for (final entry in otherWorkersBreakdown) {
+          final key = (entry['key'] ?? '').toString();
+          final name = (entry['name'] ?? '').toString();
+          final qty = (entry['qty'] as num?)?.toDouble() ?? 0.0;
+          if (key.isEmpty || qty <= 0) continue;
+          namesByKey.putIfAbsent(key, () => name);
+          totalsByKey[key] = (totalsByKey[key] ?? 0.0) + qty;
+        }
+        DatabaseHelper.accumulateAttendanceMapPiecesByName(
+          widget.attendanceMap,
+          matchedKey,
+          totalsByKey,
+          namesByKey,
+          job: job,
+          excludeDateKey: widget.dayKey,
+        );
+        DatabaseHelper.accumulateTasksPiecesByName(
           widget.currentDayTasks,
           matchedKey,
+          totalsByKey,
+          namesByKey,
           job: job,
           taskDate: widget.dayKey,
         );
-        _alreadyDonePieces =
-            otherWorkersDone + sameWorkerOtherDays + currentDayDone;
+        _taskBreakdown = DatabaseHelper.buildPieceTaskBreakdownList(
+          totalsByKey,
+          namesByKey,
+        );
       } else {
         _isJobFound = false;
         _matchedJob = null;
         _canonicalBillKey = '';
         _linkedClientName = 'No matching job found';
         _jobTargetQty = 0;
-        _alreadyDonePieces = 0.0;
+        _taskBreakdown = [];
       }
     });
   }
@@ -216,7 +249,13 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
     final rPreview = double.tryParse(_rateCtrl.text.trim()) ?? 0;
     final subtotalPreview = qPreview * rPreview;
     final enteringNow = qPreview > 0 ? qPreview : 0.0;
-    final totalDoneWithInput = _alreadyDonePieces + enteringNow;
+    final selectedTaskName = _nameCtrl.text.trim();
+    final hasSelectedTask = selectedTaskName.isNotEmpty;
+    final taskAlreadyDone = hasSelectedTask
+        ? _doneForTaskName(selectedTaskName)
+        : 0.0;
+    final totalDoneWithInput =
+        (hasSelectedTask ? taskAlreadyDone : 0.0) + enteringNow;
     final double remainingAfter = _jobTargetQty - totalDoneWithInput;
 
     return ExcludeSemantics(
@@ -301,6 +340,8 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
                             )
                           else if (_linkedClientName != null)
                             _buildJobStatusBanner(
+                              selectedTaskName: selectedTaskName,
+                              taskAlreadyDone: taskAlreadyDone,
                               enteringNow: enteringNow,
                               totalDoneWithInput: totalDoneWithInput,
                               remainingAfter: remainingAfter,
@@ -420,10 +461,48 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
   }
 
   Widget _buildJobStatusBanner({
+    required String selectedTaskName,
+    required double taskAlreadyDone,
     required double enteringNow,
     required double totalDoneWithInput,
     required double remainingAfter,
   }) {
+    final bool hasTask = selectedTaskName.isNotEmpty;
+    final String selectedKey = selectedTaskName.toLowerCase();
+    final List<Map<String, dynamic>> otherTasks = hasTask
+        ? _taskBreakdown.where((e) => e['key'] != selectedKey).toList()
+        : _taskBreakdown;
+
+    Widget buildStatusBadge(double rem) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: rem < 0
+              ? Colors.orange[100]
+              : rem == 0
+              ? Colors.green[100]
+              : const Color(0xFFE0E7FF),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          rem < 0
+              ? 'Over +${DatabaseHelper.formatPieceQty(-rem)}'
+              : rem == 0
+              ? '0 Rem (Complete)'
+              : '${DatabaseHelper.formatPieceQty(rem)} Rem',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: rem < 0
+                ? Colors.orange[900]
+                : rem == 0
+                ? Colors.green[900]
+                : widget.primaryColor,
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(top: 8.0),
       child: Container(
@@ -464,76 +543,139 @@ class _LinkPieceWorkDialogState extends State<LinkPieceWorkDialog> {
                     ),
                   ),
                 ),
-              ],
-            ),
-            if (_isJobFound && _jobTargetQty > 0) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Job Qty: $_jobTargetQty  •  Done: ${DatabaseHelper.formatPieceQty(_alreadyDonePieces)}'
-                      '${enteringNow > 0 ? ' (+${DatabaseHelper.formatPieceQty(enteringNow)})' : ''}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.blueGrey[800],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
+                if (_isJobFound && _jobTargetQty > 0 && !hasTask)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: remainingAfter < 0
-                          ? Colors.orange[100]
-                          : remainingAfter == 0
-                          ? Colors.green[100]
-                          : const Color(0xFFE0E7FF),
+                      color: const Color(0xFFE0E7FF),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      remainingAfter < 0
-                          ? 'Over +${DatabaseHelper.formatPieceQty(-remainingAfter)}'
-                          : remainingAfter == 0
-                          ? '0 Rem (Complete)'
-                          : '${DatabaseHelper.formatPieceQty(remainingAfter)} Rem',
+                      'Job Qty: $_jobTargetQty / task',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: remainingAfter < 0
-                            ? Colors.orange[900]
-                            : remainingAfter == 0
-                            ? Colors.green[900]
-                            : widget.primaryColor,
+                        color: widget.primaryColor,
                       ),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: (totalDoneWithInput / _jobTargetQty).clamp(0.0, 1.0),
-                  minHeight: 4,
-                  backgroundColor: Colors.grey[200],
-                  valueColor: AlwaysStoppedAnimation(
-                    remainingAfter < 0
-                        ? Colors.orange[700]!
-                        : remainingAfter == 0
-                        ? Colors.green[600]!
-                        : widget.primaryColor,
+              ],
+            ),
+            if (_isJobFound && _jobTargetQty > 0) ...[
+              if (hasTask || _taskBreakdown.isEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        hasTask
+                            ? '$selectedTaskName: ${DatabaseHelper.formatPieceQty(taskAlreadyDone)} / $_jobTargetQty'
+                                  '${enteringNow > 0 ? ' (+${DatabaseHelper.formatPieceQty(enteringNow)})' : ''}'
+                            : 'Job Qty: $_jobTargetQty  •  Done: 0'
+                                  '${enteringNow > 0 ? ' (+${DatabaseHelper.formatPieceQty(enteringNow)})' : ''}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.blueGrey[800],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    buildStatusBadge(remainingAfter),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: (totalDoneWithInput / _jobTargetQty).clamp(0.0, 1.0),
+                    minHeight: 4,
+                    backgroundColor: Colors.grey[200],
+                    valueColor: AlwaysStoppedAnimation(
+                      remainingAfter < 0
+                          ? Colors.orange[700]!
+                          : remainingAfter == 0
+                          ? Colors.green[600]!
+                          : widget.primaryColor,
+                    ),
                   ),
                 ),
-              ),
-            ] else if (_isJobFound && totalDoneWithInput > 0) ...[
+              ],
+              if (otherTasks.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: otherTasks.map((entry) {
+                    final name = (entry['name'] ?? '').toString();
+                    final done = (entry['qty'] as num?)?.toDouble() ?? 0.0;
+                    final rem = _jobTargetQty - done;
+                    final Color pillBg = rem < 0
+                        ? Colors.orange[100]!
+                        : rem == 0
+                        ? Colors.green[100]!
+                        : Colors.white;
+                    final Color pillFg = rem < 0
+                        ? Colors.orange[900]!
+                        : rem == 0
+                        ? Colors.green[800]!
+                        : Colors.blueGrey[800]!;
+                    final String suffix = rem < 0
+                        ? ' (+${DatabaseHelper.formatPieceQty(-rem)})'
+                        : rem == 0
+                        ? ' ✓'
+                        : ' (${DatabaseHelper.formatPieceQty(rem)} rem)';
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: pillBg,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: pillFg.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Text(
+                        '$name: ${DatabaseHelper.formatPieceQty(done)}/$_jobTargetQty$suffix',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: pillFg,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                if (!hasTask) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    enteringNow > 0
+                        ? 'Enter Task Name below to track these ${DatabaseHelper.formatPieceQty(enteringNow)} pcs.'
+                        : 'Select or enter a Task Name to track its $_jobTargetQty pcs limit.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.blueGrey[600],
+                    ),
+                  ),
+                ],
+              ],
+            ] else if (_isJobFound &&
+                (hasTask
+                    ? totalDoneWithInput > 0
+                    : (_totalLoggedAcrossTasks + enteringNow) > 0)) ...[
               const SizedBox(height: 6),
               Text(
-                'Total logged on this bill: ${DatabaseHelper.formatPieceQty(totalDoneWithInput)} pcs',
+                hasTask
+                    ? '$selectedTaskName logged on this bill: ${DatabaseHelper.formatPieceQty(totalDoneWithInput)} pcs'
+                    : 'Total logged on this bill: ${DatabaseHelper.formatPieceQty(_totalLoggedAcrossTasks + enteringNow)} pcs',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,

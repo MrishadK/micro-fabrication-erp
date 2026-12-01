@@ -138,10 +138,27 @@ class JobCard extends StatelessWidget {
                   );
                 }).toList(),
                 onChanged: (newVal) async {
-                  if (newVal != null) {
+                  if (newVal != null && newVal != status) {
+                    String? readyDateIso;
+                    if (newVal == 'Ready') {
+                      final existingDate = DateTime.tryParse(
+                        job['completed_at']?.toString() ?? '',
+                      );
+                      final picked = await showDatePicker(
+                        context: context,
+                        helpText: 'Select Work Ready Date',
+                        initialDate: existingDate ?? DateTime.now(),
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked == null) return;
+                      readyDateIso = picked.toIso8601String();
+                    }
                     await DatabaseHelper.instance.updateStatus(
                       job['id'],
                       newVal,
+                      completedAt: readyDateIso,
+                      clearCompletedAt: newVal != 'Ready' && newVal != 'Done',
                     );
                     ref.refresh(activeJobsProvider);
                   }

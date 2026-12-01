@@ -154,18 +154,28 @@ class JobCardMobile extends StatelessWidget {
                   onTap: () async {
                     Navigator.pop(ctx);
                     if (s != currentStatus) {
-                      final updatedJob = Map<String, dynamic>.from(job);
-                      updatedJob['status'] = s;
-
-                      if (s == 'Done') {
-                        updatedJob['completed_at'] = DateTime.now()
-                            .toIso8601String();
+                      String? readyDateIso;
+                      if (s == 'Ready') {
+                        final existingDate = DateTime.tryParse(
+                          job['completed_at']?.toString() ?? '',
+                        );
+                        final picked = await showDatePicker(
+                          context: context,
+                          helpText: 'Select Work Ready Date',
+                          initialDate: existingDate ?? DateTime.now(),
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2100),
+                        );
+                        if (picked == null) return;
+                        readyDateIso = picked.toIso8601String();
                       }
 
-                      updatedJob.remove('delivered_sum');
-                      updatedJob.remove('paid_sum');
-
-                      await DatabaseHelper.instance.updateJob(updatedJob);
+                      await DatabaseHelper.instance.updateStatus(
+                        job['id'],
+                        s,
+                        completedAt: readyDateIso,
+                        clearCompletedAt: s != 'Ready' && s != 'Done',
+                      );
                       ref.refresh(activeJobsProvider);
                       ref.read(dbRefreshTriggerProvider.notifier).state++;
                     }
@@ -704,6 +714,19 @@ class JobCardMobile extends StatelessWidget {
         : 0.0;
     final double pieceDoneQty =
         (job['piece_done_sum'] as num?)?.toDouble() ?? 0.0;
+    final List<Map<String, dynamic>> rawPieceTasks =
+        ((job['piece_done_by_task'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+    final List<Map<String, dynamic>> pieceTaskBreakdown =
+        rawPieceTasks.isNotEmpty
+            ? rawPieceTasks
+            : (pieceDoneQty > 0
+                  ? [
+                      {'name': 'Piece Work', 'qty': pieceDoneQty},
+                    ]
+                  : const []);
 
     final bool useFlatBorder = !kIsWeb && Platform.isWindows;
     return Container(
@@ -985,69 +1008,100 @@ class JobCardMobile extends StatelessWidget {
                                     ),
                                   ],
                                 ),
-                              if (pieceDoneQty > 0) ...[
+                              if (pieceTaskBreakdown.isNotEmpty) ...[
                                 const SizedBox(height: 8),
                                 if (targetQty > 0) ...[
-                                  Builder(
-                                    builder: (_) {
-                                      final double pieceRem =
-                                          targetQty - pieceDoneQty;
-                                      final Color barColor = pieceRem < 0
-                                          ? Colors.orange[700]!
-                                          : pieceRem == 0
-                                          ? Colors.green[600]!
-                                          : const Color(0xFF1A237E);
-                                      return Column(
-                                        children: [
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                "Piece Work",
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: Colors.grey[600],
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                              Text(
-                                                pieceRem > 0
-                                                    ? "${DatabaseHelper.formatPieceQty(pieceDoneQty)} / $targetQty • ${DatabaseHelper.formatPieceQty(pieceRem)} Rem"
-                                                    : pieceRem == 0
-                                                    ? "${DatabaseHelper.formatPieceQty(pieceDoneQty)} / $targetQty • Complete"
-                                                    : "${DatabaseHelper.formatPieceQty(pieceDoneQty)} / $targetQty • +${DatabaseHelper.formatPieceQty(-pieceRem)} Extra",
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: barColor,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 4),
-                                          ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(2),
-                                            child: LinearProgressIndicator(
-                                              value:
-                                                  (pieceDoneQty / targetQty)
-                                                      .clamp(0.0, 1.0),
-                                              minHeight: 4,
-                                              backgroundColor: Colors.grey[200],
-                                              valueColor:
-                                                  AlwaysStoppedAnimation(
-                                                    barColor,
+                                  for (
+                                    int tIdx = 0;
+                                    tIdx < pieceTaskBreakdown.length;
+                                    tIdx++
+                                  ) ...[
+                                    if (tIdx > 0) const SizedBox(height: 6),
+                                    Builder(
+                                      builder: (_) {
+                                        final entry = pieceTaskBreakdown[tIdx];
+                                        final String taskTitle =
+                                            (entry['name'] ?? 'Piece Work')
+                                                .toString();
+                                        final String label =
+                                            taskTitle == 'Piece Work'
+                                                ? 'Piece Work'
+                                                : 'Piece • $taskTitle';
+                                        final double doneQty =
+                                            (entry['qty'] as num?)
+                                                ?.toDouble() ??
+                                            0.0;
+                                        final double pieceRem =
+                                            targetQty - doneQty;
+                                        final Color barColor = pieceRem < 0
+                                            ? Colors.orange[700]!
+                                            : pieceRem == 0
+                                            ? Colors.green[600]!
+                                            : const Color(0xFF1A237E);
+                                        return Column(
+                                          children: [
+                                            Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    label,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      color: Colors.grey[600],
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
                                                   ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  pieceRem > 0
+                                                      ? "${DatabaseHelper.formatPieceQty(doneQty)} / $targetQty • ${DatabaseHelper.formatPieceQty(pieceRem)} Rem"
+                                                      : pieceRem == 0
+                                                      ? "${DatabaseHelper.formatPieceQty(doneQty)} / $targetQty • Complete"
+                                                      : "${DatabaseHelper.formatPieceQty(doneQty)} / $targetQty • +${DatabaseHelper.formatPieceQty(-pieceRem)} Extra",
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: barColor,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                  ),
+                                            const SizedBox(height: 4),
+                                            ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(2),
+                                              child: LinearProgressIndicator(
+                                                value: (doneQty / targetQty)
+                                                    .clamp(0.0, 1.0),
+                                                minHeight: 4,
+                                                backgroundColor:
+                                                    Colors.grey[200],
+                                                valueColor:
+                                                    AlwaysStoppedAnimation(
+                                                      barColor,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                  ],
                                 ] else
                                   Text(
-                                    "Piece Work: ${DatabaseHelper.formatPieceQty(pieceDoneQty)} pcs done",
+                                    pieceTaskBreakdown.length > 1
+                                        ? "Piece Work: ${pieceTaskBreakdown.map((e) => '${e['name']} ${DatabaseHelper.formatPieceQty((e['qty'] as num?)?.toDouble() ?? 0.0)}').join(', ')}"
+                                        : "Piece Work: ${DatabaseHelper.formatPieceQty(pieceDoneQty)} pcs done",
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 10,
                                       color: Colors.indigo[700],

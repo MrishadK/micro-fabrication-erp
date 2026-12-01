@@ -823,13 +823,39 @@ class DatabaseHelper {
     });
   }
 
-  Future<void> updateStatus(int id, String s) async {
+  Future<void> updateStatus(
+    int id,
+    String s, {
+    String? completedAt,
+    bool clearCompletedAt = false,
+  }) async {
     final db = await instance.database;
+    String? resolvedCompletedAt = completedAt;
+    if (resolvedCompletedAt == null && !clearCompletedAt) {
+      if (s == 'Ready' || s == 'Done') {
+        final existing = await db.query(
+          'jobs',
+          columns: ['completed_at'],
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        final existingDate = existing.isNotEmpty
+            ? existing.first['completed_at']?.toString().trim()
+            : null;
+        resolvedCompletedAt =
+            (existingDate != null && existingDate.isNotEmpty)
+                ? existingDate
+                : (s == 'Done' ? DateTime.now().toIso8601String() : null);
+      } else {
+        resolvedCompletedAt = null;
+      }
+    }
     await db.update(
       'jobs',
       {
         'status': s,
-        'completed_at': s == 'Done' ? DateTime.now().toIso8601String() : null,
+        'completed_at': clearCompletedAt ? null : resolvedCompletedAt,
       },
       where: 'id = ?',
       whereArgs: [id],
@@ -1022,12 +1048,103 @@ class DatabaseHelper {
     return true;
   }
 
-  /// Sums piece quantities matching [billNo] inside a single task list.
+  /// Normalizes a piece-work task display name cleanly.
+  static String normalizePieceTaskName(dynamic raw) {
+    final trimmed = (raw ?? '').toString().trim();
+    return trimmed.isEmpty ? 'Other' : trimmed;
+  }
+
+  static void _addTaskQtyByName(
+    Map<String, double> totalsByKey,
+    Map<String, String> namesByKey,
+    Map<String, dynamic> task,
+  ) {
+    final qty = (task['qty'] as num?)?.toDouble() ?? 0.0;
+    if (qty <= 0) return;
+    final displayName = normalizePieceTaskName(task['name']);
+    final key = displayName.toLowerCase();
+    namesByKey.putIfAbsent(key, () => displayName);
+    totalsByKey[key] = (totalsByKey[key] ?? 0.0) + qty;
+  }
+
+  /// Accumulates per-task-name piece quantities matching [billNo]/[job] in a single task list.
+  static void accumulateTasksPiecesByName(
+    Iterable<dynamic> tasks,
+    String billNo,
+    Map<String, double> totalsByKey,
+    Map<String, String> namesByKey, {
+    Map<String, dynamic>? job,
+    String? taskDate,
+  }) {
+    final cleanBill = billNo.trim();
+    if (cleanBill.isEmpty && job == null) return;
+    final targetJob = job ?? {'bill_no': cleanBill};
+    for (final task in tasks) {
+      if (task is Map) {
+        final mapTask = Map<String, dynamic>.from(task);
+        if (taskMatchesJob(mapTask, targetJob, taskDate: taskDate)) {
+          _addTaskQtyByName(totalsByKey, namesByKey, mapTask);
+        }
+      }
+    }
+  }
+
+  /// Accumulates per-task-name piece quantities matching [billNo]/[job] across an attendance map.
+  static void accumulateAttendanceMapPiecesByName(
+    Map<String, dynamic> attendanceMap,
+    String billNo,
+    Map<String, double> totalsByKey,
+    Map<String, String> namesByKey, {
+    Map<String, dynamic>? job,
+    String? excludeDateKey,
+  }) {
+    attendanceMap.forEach((dateKey, entry) {
+      if (excludeDateKey != null && dateKey == excludeDateKey) return;
+      if (entry is Map && entry['tasks'] is Iterable) {
+        accumulateTasksPiecesByName(
+          entry['tasks'] as Iterable,
+          billNo,
+          totalsByKey,
+          namesByKey,
+          job: job,
+          taskDate: dateKey,
+        );
+      }
+    });
+  }
+
+  /// Converts per-task Maps into an ordered list of `{key, name, qty}` entries.
+  static List<Map<String, dynamic>> buildPieceTaskBreakdownList(
+    Map<String, double> totalsByKey,
+    Map<String, String> namesByKey,
+  ) {
+    return totalsByKey.entries
+        .map(
+          (e) => <String, dynamic>{
+            'key': e.key,
+            'name': namesByKey[e.key] ?? e.key,
+            'qty': e.value,
+          },
+        )
+        .toList();
+  }
+
+  static bool _matchesTaskNameFilter(
+    Map<String, dynamic> task,
+    String? taskName,
+  ) {
+    final filter = taskName?.trim().toLowerCase() ?? '';
+    if (filter.isEmpty) return true;
+    return normalizePieceTaskName(task['name']).toLowerCase() == filter;
+  }
+
+  /// Sums piece quantities matching [billNo] (and optional [taskName]) inside a single task list.
   static double sumTasksPiecesForBill(
     Iterable<dynamic> tasks,
     String billNo, {
     Map<String, dynamic>? job,
     String? taskDate,
+    String? taskName,
   }) {
     final cleanBill = billNo.trim();
     if (cleanBill.isEmpty && job == null) return 0.0;
@@ -1036,7 +1153,8 @@ class DatabaseHelper {
     for (final task in tasks) {
       if (task is Map) {
         final mapTask = Map<String, dynamic>.from(task);
-        if (taskMatchesJob(mapTask, targetJob, taskDate: taskDate)) {
+        if (taskMatchesJob(mapTask, targetJob, taskDate: taskDate) &&
+            _matchesTaskNameFilter(mapTask, taskName)) {
           total += (mapTask['qty'] as num?)?.toDouble() ?? 0.0;
         }
       }
@@ -1044,12 +1162,13 @@ class DatabaseHelper {
     return total;
   }
 
-  /// Sums piece quantities matching [billNo] across an in-memory attendance map.
+  /// Sums piece quantities matching [billNo] (and optional [taskName]) across an attendance map.
   static double sumAttendanceMapPiecesForBill(
     Map<String, dynamic> attendanceMap,
     String billNo, {
     Map<String, dynamic>? job,
     String? excludeDateKey,
+    String? taskName,
   }) {
     double total = 0.0;
     attendanceMap.forEach((dateKey, entry) {
@@ -1060,6 +1179,7 @@ class DatabaseHelper {
           billNo,
           job: job,
           taskDate: dateKey,
+          taskName: taskName,
         );
       }
     });
@@ -1102,13 +1222,14 @@ class DatabaseHelper {
     return totals;
   }
 
-  Future<double> getPieceDoneForJob(
+  /// Returns a per-task-name breakdown of logged piece quantities for [billNo]/[job].
+  Future<List<Map<String, dynamic>>> getPieceDoneBreakdownForJob(
     String billNo, {
     Map<String, dynamic>? job,
     int? excludeWorkerId,
   }) async {
     final cleanBill = billNo.trim();
-    if (cleanBill.isEmpty && job == null) return 0.0;
+    if (cleanBill.isEmpty && job == null) return [];
     final db = await instance.database;
     final whereParts = <String>[
       "tasks != '[]'",
@@ -1122,22 +1243,43 @@ class DatabaseHelper {
       whereArgs: excludeWorkerId != null ? [excludeWorkerId] : null,
     );
 
-    final targetJob = job ?? {'bill_no': cleanBill};
-    double total = 0.0;
+    final totalsByKey = <String, double>{};
+    final namesByKey = <String, String>{};
     for (final attRow in attRows) {
       final taskDate = attRow['date']?.toString();
       try {
         final decoded = jsonDecode(attRow['tasks'] as String);
         if (decoded is! List) continue;
-        for (final task in decoded) {
-          if (task is! Map) continue;
-          final mapTask = Map<String, dynamic>.from(task);
-          if (taskMatchesJob(mapTask, targetJob, taskDate: taskDate)) {
-            final qty = (mapTask['qty'] as num?)?.toDouble() ?? 0.0;
-            if (qty > 0) total += qty;
-          }
-        }
+        accumulateTasksPiecesByName(
+          decoded,
+          cleanBill,
+          totalsByKey,
+          namesByKey,
+          job: job,
+          taskDate: taskDate,
+        );
       } catch (_) {}
+    }
+    return buildPieceTaskBreakdownList(totalsByKey, namesByKey);
+  }
+
+  Future<double> getPieceDoneForJob(
+    String billNo, {
+    Map<String, dynamic>? job,
+    int? excludeWorkerId,
+    String? taskName,
+  }) async {
+    final breakdown = await getPieceDoneBreakdownForJob(
+      billNo,
+      job: job,
+      excludeWorkerId: excludeWorkerId,
+    );
+    final filter = taskName?.trim().toLowerCase() ?? '';
+    double total = 0.0;
+    for (final entry in breakdown) {
+      if (filter.isEmpty || entry['key'] == filter) {
+        total += (entry['qty'] as num?)?.toDouble() ?? 0.0;
+      }
     }
     return total;
   }
@@ -1255,13 +1397,20 @@ class DatabaseHelper {
     return rows.map((row) {
       final mutable = Map<String, dynamic>.from(row);
       double total = 0.0;
+      final taskTotalsByKey = <String, double>{};
+      final taskNamesByKey = <String, String>{};
+
+      void recordTask(Map<String, dynamic> task) {
+        total += (task['qty'] as num).toDouble();
+        _addTaskQtyByName(taskTotalsByKey, taskNamesByKey, task);
+      }
 
       final jobId = (mutable['id'] as num?)?.toInt();
       if (jobId != null) {
         final idMatches = byJobId[jobId];
         if (idMatches != null) {
           for (final entry in idMatches) {
-            total += (entry.task['qty'] as num).toDouble();
+            recordTask(entry.task);
           }
         }
       }
@@ -1277,7 +1426,7 @@ class DatabaseHelper {
         if (candidates != null) {
           for (final entry in candidates) {
             if (taskMatchesJob(entry.task, mutable, taskDate: entry.date)) {
-              total += (entry.task['qty'] as num).toDouble();
+              recordTask(entry.task);
             }
           }
         }
@@ -1287,13 +1436,17 @@ class DatabaseHelper {
         if (idCandidates != null) {
           for (final entry in idCandidates) {
             if (taskMatchesJob(entry.task, mutable, taskDate: entry.date)) {
-              total += (entry.task['qty'] as num).toDouble();
+              recordTask(entry.task);
             }
           }
         }
       }
 
       mutable['piece_done_sum'] = total;
+      mutable['piece_done_by_task'] = buildPieceTaskBreakdownList(
+        taskTotalsByKey,
+        taskNamesByKey,
+      );
       return mutable;
     }).toList();
   }

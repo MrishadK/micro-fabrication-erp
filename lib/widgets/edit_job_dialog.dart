@@ -940,10 +940,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
             maxHeight: 220,
             isOpenNotifier: isOpen,
             itemBuilder: (ctx, option) => Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Text(
                 option,
                 style: const TextStyle(
@@ -1156,10 +1153,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
             maxHeight: 220,
             isOpenNotifier: isOpen,
             itemBuilder: (ctx, option) => Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Text(
                 option,
                 style: const TextStyle(
@@ -1208,7 +1202,8 @@ class _EditJobDialogState extends State<EditJobDialog> {
     final isLinked = linkedCount > 0;
 
     final int qty = (_outputItems[index]['qty'] as num?)?.toInt() ?? 0;
-    final double rate = (_outputItems[index]['rate'] as num?)?.toDouble() ?? 0.0;
+    final double rate =
+        (_outputItems[index]['rate'] as num?)?.toDouble() ?? 0.0;
     final double rowSubtotal = qty * rate;
 
     final Widget qtyField = TextFormField(
@@ -1309,8 +1304,9 @@ class _EditJobDialogState extends State<EditJobDialog> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight:
-                              isLinked ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: isLinked
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                           color: isLinked ? primaryColor : Colors.grey[600],
                         ),
                       ),
@@ -1474,19 +1470,13 @@ class _EditJobDialogState extends State<EditJobDialog> {
   Widget _buildClientInfo(bool isCompact) {
     final phoneField = TextFormField(
       controller: _phoneCtrl,
-      decoration: _inputDec(
-        "Phone Number",
-        Icons.phone_android_rounded,
-      ),
+      decoration: _inputDec("Phone Number", Icons.phone_android_rounded),
       keyboardType: TextInputType.phone,
     );
 
     final placeField = TextFormField(
       controller: _placeCtrl,
-      decoration: _inputDec(
-        "Place / Location",
-        Icons.location_on_rounded,
-      ),
+      decoration: _inputDec("Place / Location", Icons.location_on_rounded),
       textCapitalization: TextCapitalization.words,
     );
 
@@ -1690,9 +1680,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
           horizontal: isCompact ? 16 : 20,
           vertical: isCompact ? 13 : 15,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       child: const Text("Discard"),
     );
@@ -1706,9 +1694,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
           horizontal: isCompact ? 20 : 32,
           vertical: isCompact ? 13 : 15,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       icon: _isSaving
           ? const SizedBox(
@@ -1881,6 +1867,14 @@ class _EditJobDialogState extends State<EditJobDialog> {
         (sum, item) => sum + (item['qty'] as int),
       );
 
+      final String? existingCompletedAt =
+          widget.job['completed_at']?.toString().trim();
+      final String? nextCompletedAt = (_status == 'Ready' || _status == 'Done')
+          ? ((existingCompletedAt != null && existingCompletedAt.isNotEmpty)
+                ? existingCompletedAt
+                : (_status == 'Done' ? DateTime.now().toIso8601String() : null))
+          : null;
+
       Map<String, dynamic> updatedJob = {
         'id': widget.job['id'],
         'bill_no': _billNoCtrl.text.trim(),
@@ -1895,6 +1889,7 @@ class _EditJobDialogState extends State<EditJobDialog> {
         'total_cost': double.tryParse(_costCtrl.text) ?? 0.0,
         'work_details': _detailsCtrl.text.trim(),
         'status': _status,
+        'completed_at': nextCompletedAt,
         'deadline_date': _deadline?.toIso8601String(),
         'advance_paid': double.tryParse(_advanceCtrl.text) ?? 0.0,
         'scrap_value': double.tryParse(_scrapCtrl.text) ?? 0.0,
