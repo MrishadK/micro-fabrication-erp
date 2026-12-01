@@ -542,86 +542,110 @@ class _ReceiptFormState extends ConsumerState<ReceiptForm> {
     final screenSize = MediaQuery.of(context).size;
     final bool isWideScreen = screenSize.width >= 750;
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: isWideScreen ? 32 : 10,
-        vertical: isWideScreen ? 24 : 12,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 840,
-            maxHeight: screenSize.height * (isWideScreen ? 0.88 : 0.94),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (widget.isDialog) {
+            Navigator.of(context).maybePop(false);
+          }
+        },
+      },
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (intent) {
+              if (widget.isDialog) {
+                Navigator.of(context).maybePop(false);
+              }
+              return null;
+            },
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 1. Compact Header Bar
-              _buildDialogHeader(isWideScreen),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: isWideScreen ? 32 : 10,
+            vertical: isWideScreen ? 24 : 12,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 840,
+                maxHeight: screenSize.height * (isWideScreen ? 0.88 : 0.94),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 1. Compact Header Bar
+                  _buildDialogHeader(isWideScreen),
 
-              // 2. Flexible Scrollable Form Body (Shrink-wraps without empty space!)
-              Flexible(
-                child: Container(
-                  color: Colors.white,
-                  child: Form(
-                    key: _formKey,
-                    child: SingleChildScrollView(
-                      controller: _formScrollCtrl,
-                      primary: false,
-                      physics: const AlwaysScrollableScrollPhysics(
-                        parent: ClampingScrollPhysics(),
-                      ),
-                      padding: EdgeInsets.fromLTRB(
-                        isWideScreen ? 20 : 12,
-                        14,
-                        isWideScreen ? 20 : 12,
-                        16,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Section A: Client & Order Basics
-                          _buildClientSection(isWideScreen),
-                          const SizedBox(height: 12),
+                  // 2. Flexible Scrollable Form Body (Shrink-wraps without empty space!)
+                  Flexible(
+                    child: Container(
+                      color: Colors.white,
+                      child: Form(
+                        key: _formKey,
+                        child: SingleChildScrollView(
+                          controller: _formScrollCtrl,
+                          primary: false,
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: ClampingScrollPhysics(),
+                          ),
+                          padding: EdgeInsets.fromLTRB(
+                            isWideScreen ? 20 : 12,
+                            14,
+                            isWideScreen ? 20 : 12,
+                            16,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Section A: Client & Order Basics
+                              _buildClientSection(isWideScreen),
+                              const SizedBox(height: 12),
 
-                          // Section B: Notes / Work Scope
-                          _buildWorkDetailsSection(),
-                          const SizedBox(height: 14),
+                              // Section B: Notes / Work Scope
+                              _buildWorkDetailsSection(),
+                              const SizedBox(height: 14),
 
-                          // Section C: Dual-Column Materials & Products Grid
-                          if (isWideScreen)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Left Column: Materials Input
-                                Expanded(child: _buildMaterialsCard(true)),
-                                const SizedBox(width: 14),
-                                // Right Column: Products Output
-                                Expanded(child: _buildProductsCard(true)),
+                              // Section C: Dual-Column Materials & Products Grid
+                              if (isWideScreen)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Left Column: Materials Input
+                                    Expanded(child: _buildMaterialsCard(true)),
+                                    const SizedBox(width: 14),
+                                    // Right Column: Products Output
+                                    Expanded(child: _buildProductsCard(true)),
+                                  ],
+                                )
+                              else ...[
+                                _buildMaterialsCard(false),
+                                const SizedBox(height: 14),
+                                _buildProductsCard(false),
                               ],
-                            )
-                          else ...[
-                            _buildMaterialsCard(false),
-                            const SizedBox(height: 14),
-                            _buildProductsCard(false),
-                          ],
-                        ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
 
-              // 3. Compact Sticky Financials & Action Footer
-              _buildDialogFooter(isWideScreen),
-            ],
+                  // 3. Compact Sticky Financials & Action Footer
+                  _buildDialogFooter(isWideScreen),
+                ],
+              ),
+            ),
           ),
+        ),
         ),
       ),
     );
